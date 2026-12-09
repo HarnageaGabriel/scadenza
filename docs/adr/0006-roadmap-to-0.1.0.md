@@ -2,6 +2,12 @@
 
 Status: accepted (2026-10-14)
 
+Status note (2026-12-09, no change to the decision): milestones M4a, M4b
+and M5 are implemented on main, see
+[CHANGELOG](../../CHANGELOG.md). The M6 release machinery (distribution per
+ADR 0009) is prepared; the first tagged 0.1.0 release is planned before
+February 2027. The milestone order below is unchanged.
+
 ## Context
 
 M0 to M3 are done: `ct`, `scan` with TLS probes, and the Kubernetes and

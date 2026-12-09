@@ -32,7 +32,8 @@ An open-source CLI that finds every certificate, where it lives and who renews i
   <a href="#getting-started">Getting started</a> ·
   <a href="#roadmap">Roadmap</a> ·
   <a href="#security">Security</a> ·
-  <a href="#contributing">Contributing</a>
+  <a href="#contributing">Contributing</a> ·
+  <a href="#professional-services">Professional services</a>
 </p>
 
 <p align="center">
@@ -52,8 +53,10 @@ It merges sources that existing open-source scanners look at one at a time:
 Certificate Transparency logs (what was issued), live TLS handshakes (what is
 served), Kubernetes with cert-manager (what is managed) and Azure Key Vault
 (what the vault holds). Certificates are correlated by fingerprint: one
-certificate, every place it appears. scadenza is free software under Apache-2.0
-and will stay free.
+certificate, every place it appears. scadenza is not another expiry monitor:
+expiry dates are the easy part, and what separates it is the evidence of
+**who renews each certificate and whether that renewal is automatic**.
+scadenza is free software under Apache-2.0 and will stay free.
 
 > [!WARNING]
 > scadenza is **pre-alpha**. There is no tagged release yet, and the JSON
@@ -95,10 +98,11 @@ is shortening the maximum lifetime of public TLS certificates:
 | **2027-03-15** | **100 days** | **100 days** | **about 4** |
 | 2029-03-15 | 47 days | 10 days | about 8 |
 
-A renewal done by hand once a year becomes a recurring job. The rules apply to
-publicly trusted certificates only; private PKI is out of scope for the
-calendar. The first scadenza release is planned for **February 2027**, before
-the 100-day step.
+Let's Encrypt has also announced a shorter ladder of its own, reaching 64-day
+certificates on 2027-02-10 (announced, not confirmed). A renewal done by hand
+once a year becomes a recurring job. The rules apply to publicly trusted
+certificates only; private PKI is out of scope for the calendar. The first
+scadenza release is planned **before February 2027**, ahead of both steps.
 
 ## Design goals
 
@@ -135,7 +139,8 @@ exists today.
 | Reliable results: coverage, `--strict`, `--fail-on`, dated time rules, JSON contract tests | Done | M4a |
 | Renewal classification with evidence: mode (automatic, manual, unknown) and health | Done | M4b |
 | Kubernetes without reading Secrets by default; Azure Key Vault | Done | M5 |
-| Releases: GoReleaser, Homebrew, krew | Planned | M6 / 0.1.0 |
+| Release machinery: GoReleaser, checksums, keyless signing, provenance, nightly fuzzing, DCO | Done | M6 |
+| Tagged 0.1.0 release on GitHub Releases; Homebrew tap | Planned | M6 / 0.1.0 |
 
 ## How it works
 
@@ -163,7 +168,7 @@ Design decisions are recorded as [ADRs](docs/adr/).
 
 ## Getting started
 
-Requires Go 1.26.9 or later until the first release ships binaries.
+Requires Go 1.26.11 or later until the first release ships binaries.
 
 ```sh
 go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@latest
@@ -212,8 +217,12 @@ The work after 0.1.0 is recorded in [ADR 0010](docs/adr/0010-roadmap-after-0.1.0
 - **M5, Kubernetes and cloud.** Kubernetes is read without Secret data by
   default, and Azure Key Vault certificates are read with read-only
   credentials.
-- **M6, 0.1.0.** Binaries built with GoReleaser on GitHub Releases, Homebrew,
-  checksums and CI examples.
+- **M6, 0.1.0.** The release machinery is in place: draft GitHub Releases
+  with GoReleaser binaries for Linux, macOS and Windows, `checksums.txt`,
+  keyless signatures and build provenance, nightly fuzzing and DCO
+  enforcement. Still to come: the tagged 0.1.0 release itself, planned before
+  February 2027, and the Homebrew tap pending
+  [ADR 0009](docs/adr/0009-distribution.md).
 
 Out of scope: renewing certificates, passive network capture, a web dashboard
 and expiry calendars for private PKI.
@@ -236,6 +245,15 @@ scadenza belongs to a family of tools that help organizations get through a
 migration forced by an external deadline, alongside
 [trasloco](https://github.com/HarnageaGabriel/trasloco) and
 [varco](https://github.com/HarnageaGabriel/varco).
+
+## Professional services
+
+scadenza is and will remain free. If you want help getting ready for the
+100-day certificate era, the maintainer offers help on a fixed-scope basis:
+a 100-day readiness assessment, a plan to clean up certificate ownership, a
+review of the renewal automation, and periodic renewal reports. Contact runs
+through [GitHub issues](https://github.com/HarnageaGabriel/scadenza/issues)
+or [Discussions](https://github.com/HarnageaGabriel/scadenza/discussions).
 
 ## License
 
