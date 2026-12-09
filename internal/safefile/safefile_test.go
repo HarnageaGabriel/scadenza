@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 // devicePath names a character device on this platform.
@@ -68,6 +69,54 @@ func TestReadRejectsANamedPipe(t *testing.T) {
 	_, err := Read(path, 1024)
 	if !errors.Is(err, ErrNotRegular) {
 		t.Fatalf("err = %v, want ErrNotRegular", err)
+	}
+}
+
+// TestReadRejectsAFileWhoseSizeUnderstatesItsContent proves the promise that
+// a file over the limit is rejected even when its reported size is smaller
+// than its content: the reader reads one byte more than the limit, and that
+// extra byte is what proves the file is over the limit.
+//
+// The pseudo files under /proc report a size of zero while holding content,
+// so they are the regular files that understate their size. The test is
+// skipped where such a file does not exist.
+func TestReadRejectsAFileWhoseSizeUnderstatesItsContent(t *testing.T) {
+	const path = "/proc/version"
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Skipf("pseudo files are not available: %v", err)
+	}
+	if !info.Mode().IsRegular() || info.Size() != 0 {
+		t.Skipf("%s does not understate its size", path)
+	}
+	_, err = Read(path, 1)
+	if !errors.Is(err, ErrTooLarge) {
+		t.Fatalf("err = %v, want ErrTooLarge", err)
+	}
+}
+
+// TestReadRejectsANamedPipeWithoutOpeningIt proves the promise that a named
+// pipe is refused instead of read: the type is checked before the file is
+// opened, because opening a pipe waits for a writer that may never come. The
+// read runs in a goroutine, so a reader that opened the pipe fails the test
+// instead of hanging it.
+func TestReadRejectsANamedPipeWithoutOpeningIt(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "pipe")
+	if err := CreatePipe(path); err != nil {
+		t.Skipf("named pipes are not available: %v", err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := Read(path, 1024)
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if !errors.Is(err, ErrNotRegular) {
+			t.Fatalf("err = %v, want ErrNotRegular", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the read did not return within 2s: the pipe was opened")
 	}
 }
 
