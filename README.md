@@ -205,6 +205,7 @@ accepted as a flag and never logged.
 ## Roadmap
 
 The plan to 0.1.0 is recorded in [ADR 0006](docs/adr/0006-roadmap-to-0.1.0.md).
+The work after 0.1.0 is recorded in [ADR 0010](docs/adr/0010-roadmap-after-0.1.0.md).
 
 - **M4a, reliable results.** A partial scan must never look like a clean one:
   coverage is reported, `--strict` and `--min-coverage` fail incomplete scans,
@@ -242,7 +243,8 @@ follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 scadenza belongs to a family of tools that help organizations get through a
 migration forced by an external deadline, alongside
-[trasloco](https://github.com/HarnageaGabriel/trasloco).
+[trasloco](https://github.com/HarnageaGabriel/trasloco) and
+[varco](https://github.com/HarnageaGabriel/varco).
 
 ## Professional services
 
