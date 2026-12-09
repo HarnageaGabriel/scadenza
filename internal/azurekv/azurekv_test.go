@@ -276,6 +276,84 @@ func TestSourceItemUnauthorizedFailsOnlyThatVault(t *testing.T) {
 	}
 }
 
+// TestSourceFailsTheVaultOnUnauthorizedCertificateRead proves the promise
+// that a 401 on a certificate read fails that vault: the vault is reported
+// unavailable, the certificates it already read are not reported, and the
+// remaining reads of that vault stop.
+//
+// The reads are issued four at a time, so the failing read is followed by the
+// reads of its own batch, which were issued before the failure was known, and
+// by no later batch. The vault therefore needs a certificate past the failing
+// batch: a vault whose last certificate fails stops at the end of its list
+// anyway, and a scan that kept reading could not be told from one that
+// stopped.
+func TestSourceFailsTheVaultOnUnauthorizedCertificateRead(t *testing.T) {
+	const vault = "https://demo.vault.azure.net"
+	der := certificateDER(t)
+	tests := []struct {
+		name         string
+		certificates []string
+		unauthorized string
+		wantGets     int
+		unread       string
+	}{
+		{
+			name:         "the last certificate of five",
+			certificates: []string{"one", "two", "three", "four", "five"},
+			unauthorized: "five",
+			wantGets:     5,
+		},
+		{
+			name:         "the fifth certificate of nine",
+			certificates: []string{"one", "two", "three", "four", "five", "six", "seven", "eight", "nine"},
+			unauthorized: "five",
+			wantGets:     8,
+			unread:       "nine",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			properties := make([]CertificateProperty, 0, len(test.certificates))
+			bundles := make(map[string]CertificateBundle, len(test.certificates))
+			for _, name := range test.certificates {
+				properties = append(properties, CertificateProperty{ID: vault + "/certificates/" + name})
+				bundles[vault+"|"+name+"|"] = CertificateBundle{CER: der, Version: "v1"}
+			}
+			api := &fakeAPI{
+				pages:   map[string]CertificatePage{"": {Properties: properties}},
+				bundles: bundles,
+				getErrors: map[string]error{
+					vault + "|" + test.unauthorized + "|": &Error{Problem: Problem{Kind: ErrorUnauthorized, HTTPStatus: 401}},
+				},
+			}
+			source, err := NewSource(api, LoadOptions{VaultURLs: []string{vault}, QPS: 100000})
+			if err != nil {
+				t.Fatal(err)
+			}
+			certificates, problems, err := source.Scan(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(certificates) != 0 {
+				t.Fatalf("certificates = %v, want none: the vault is unavailable", certificates)
+			}
+			if len(problems) != 1 {
+				t.Fatalf("problems = %v, want one", problems)
+			}
+			problem := problems[0]
+			if problem.Kind != ErrorUnauthorized || problem.HTTPStatus != 401 || !problem.VaultUnavailable || problem.VaultHost != "demo.vault.azure.net" {
+				t.Fatalf("problem = %+v, want an unavailable unauthorized problem", problem)
+			}
+			if len(api.getCalls) != test.wantGets {
+				t.Fatalf("get calls = %v, want %d", api.getCalls, test.wantGets)
+			}
+			if test.unread != "" && contains(api.getCalls, vault+"|"+test.unread+"|") {
+				t.Fatalf("the read of %s happened after the vault failed", test.unread)
+			}
+		})
+	}
+}
+
 func TestValidationAndHelpers(t *testing.T) {
 	for _, invalid := range []string{"http://demo.vault.azure.net", "https://user@demo.vault.azure.net", "https://demo.vault.azure.net/path", "not a url"} {
 		if ValidateVaultURL(invalid) == nil {

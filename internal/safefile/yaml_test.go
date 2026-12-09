@@ -160,6 +160,81 @@ func TestDecodeYAMLReadsANormalDocument(t *testing.T) {
 	}
 }
 
+// nestedSequenceDocument returns a YAML document with the given number of
+// nested sequences. One sequence is a document that holds a single scalar.
+func nestedSequenceDocument(sequences int) string {
+	return strings.Repeat("- ", sequences-1) + "- value\n"
+}
+
+// TestDecodeYAMLBoundsTheNestingDepth proves the promise that a document may
+// not nest deeper than 64 levels: a document that nests 64 mappings or 64
+// sequences is accepted, and a document that nests one level more is
+// rejected with the message that names the limit.
+func TestDecodeYAMLBoundsTheNestingDepth(t *testing.T) {
+	tests := []struct {
+		name     string
+		document func(int) string
+	}{
+		{name: "mappings", document: nestedDocument},
+		{name: "sequences", document: nestedSequenceDocument},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var value any
+			if err := DecodeYAML([]byte(test.document(MaxYAMLDepth)), &value); err != nil {
+				t.Fatalf("err = %v, want the document at the limit to be accepted", err)
+			}
+			err := DecodeYAML([]byte(test.document(MaxYAMLDepth+1)), &value)
+			if err == nil || !strings.Contains(err.Error(), "nests deeper than 64 levels") {
+				t.Fatalf("err = %v, want the depth error", err)
+			}
+		})
+	}
+}
+
+// TestDecodeYAMLRejectsOnlyRealMergeKeys proves that the merge key is
+// rejected as an unsupported construct, while a quoted key whose text is the
+// merge key is an ordinary string key: it is not a merge key, and it fails
+// only as an unknown field.
+func TestDecodeYAMLRejectsOnlyRealMergeKeys(t *testing.T) {
+	tests := []struct {
+		name     string
+		document string
+		want     string
+		refuse   string
+	}{
+		{
+			name:     "a merge key",
+			document: "version: 1\n<<: {a: 1}\n",
+			want:     "the document uses a merge key",
+			refuse:   "field <<",
+		},
+		{
+			name:     "a quoted merge key",
+			document: "version: 1\n\"<<\": {a: 1}\n",
+			want:     "field <<",
+			refuse:   "merge keys are not supported",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var value struct {
+				Version int `yaml:"version"`
+			}
+			err := DecodeYAML([]byte(test.document), &value)
+			if err == nil {
+				t.Fatal("err = nil, want the document to be rejected")
+			}
+			if !strings.Contains(err.Error(), test.want) {
+				t.Errorf("err = %v, want %q", err, test.want)
+			}
+			if strings.Contains(err.Error(), test.refuse) {
+				t.Errorf("err = %v, want no %q", err, test.refuse)
+			}
+		})
+	}
+}
+
 // TestDecodeYAMLLeavesTheValueUnsetWhenAConstructIsRejected proves a
 // rejected document never reaches the value.
 func TestDecodeYAMLLeavesTheValueUnsetWhenAConstructIsRejected(t *testing.T) {
