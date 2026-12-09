@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/HarnageaGabriel/scadenza/internal/cli"
 )
 
 // TestMaxDurationStopsSlowScan proves with the built binary that the maximum
@@ -58,8 +60,8 @@ func TestMaxDurationStopsSlowScan(t *testing.T) {
 	}
 
 	_, stderr, code = runLimitedScan(t, binary, address, "--strict")
-	if code != 5 {
-		t.Fatalf("exit with --strict = %d, want 5; stderr=%s", code, stderr)
+	if code != cli.ExitIncompleteScan {
+		t.Fatalf("exit with --strict = %d, want %d; stderr=%s", code, cli.ExitIncompleteScan, stderr)
 	}
 }
 
@@ -99,10 +101,12 @@ func silentListener(t *testing.T) string {
 	// Keeping the connections alive makes the probe wait for the deadline.
 	var held sync.Mutex
 	var heldConnections []net.Conn
+	var closed bool
 	t.Cleanup(func() {
 		_ = listener.Close()
 		held.Lock()
 		defer held.Unlock()
+		closed = true
 		for _, connection := range heldConnections {
 			_ = connection.Close()
 		}
@@ -115,6 +119,11 @@ func silentListener(t *testing.T) string {
 				return
 			}
 			held.Lock()
+			if closed {
+				_ = connection.Close()
+				held.Unlock()
+				return
+			}
 			heldConnections = append(heldConnections, connection)
 			held.Unlock()
 		}
