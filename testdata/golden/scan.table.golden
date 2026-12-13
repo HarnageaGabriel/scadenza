@@ -10,4 +10,5 @@ live_only     dddddddddddd…  example.com                   presented by a prob
 matched       aaaaaaaaaaaa…  example.com, www.example.com  presented by a probed host and issued in Certificate Transparency
 not_checked   bbbbbbbbbbbb…  api.example.com               not verified as absent: api.example.com (probe-error:refused)
 not_checked   cccccccccccc…  *.example.com                 not verified as absent: *.example.com (wildcard)
+RENEWAL certificates=4 automatic=0 manual=0 unknown=4
 COVERAGE requested=3 probed=2 failed=1 not_checked=3 ratio=66.67% sources=azure-keyvault:not_requested,certspotter:ok,crtsh:not_requested,kube:not_requested,tls:partial

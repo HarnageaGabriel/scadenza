@@ -27,6 +27,7 @@ All notable changes are listed here. Format: Keep a Changelog.
 
 ### Details
 
+- End the `scan` table with a one-line `RENEWAL certificates=N automatic=A manual=M unknown=U` summary immediately before the coverage line, in every grouping mode, counting each certificate once, so a first-time user sees the renewal result without reading every row; JSON and CSV are unchanged.
 - Drop expired certificates known only from Certificate Transparency from `scan` results: they are no longer listed and raise no findings (crt.sh returns long-expired records that Cert Spotter hides), while certificates observed live, in Kubernetes, or in Key Vault are still listed when expired; the dropped records remain issuance history for the CT cadence inference, so a current certificate renewed regularly still classifies `automatic`.
 - Abbreviate the `scan` table's fingerprint and serial columns to 12 characters plus an ellipsis and show the issuer's common name instead of the full distinguished name, so the table fits a normal terminal; JSON and CSV keep the full values.
 - Abbreviate the `ct` table's fingerprint and serial columns to 12 characters plus an ellipsis and show the issuer's common name, matching the `scan` table; JSON and CSV keep the full values.
