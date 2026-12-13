@@ -484,3 +484,31 @@ func TestScanTableAbbreviatesIdentifiers(t *testing.T) {
 		}
 	}
 }
+
+func TestDisplayIssuer(t *testing.T) {
+	cases := []struct {
+		name  string
+		value string
+		want  string
+	}{
+		{"plain CN", "CN=Example CA", "Example CA"},
+		{"escaped comma", `CN=Acme\, Inc., O=Org, C=US`, "Acme, Inc."},
+		{"slash in CN", "CN=Example/CA, O=Org", "Example/CA"},
+		{"semicolon in CN", "CN=Example;CA, O=Org", "Example;CA"},
+		{"no CN", "O=Org, C=US", "O=Org, C=US"},
+		{"spaces after commas", "C=US, O=SSL Corporation, CN=SSL.com EV SSL Intermediate CA", "SSL.com EV SSL Intermediate CA"},
+		{"multi-valued RDN", "CN=Example CA+OU=Unit, O=Org", "Example CA"},
+		{"escaped plus", `CN=Example\+CA, O=Org`, "Example+CA"},
+		{"escaped backslash", `CN=Example\\CA`, `Example\CA`},
+		{"lowercase cn", "cn=Example CA", "Example CA"},
+		{"empty CN keeps full text", "CN=", "CN="},
+		{"empty value", "", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := displayIssuer(tc.value); got != tc.want {
+				t.Errorf("displayIssuer(%q) = %q, want %q", tc.value, got, tc.want)
+			}
+		})
+	}
+}

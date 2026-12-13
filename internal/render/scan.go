@@ -305,8 +305,8 @@ func writeCoverageLine(writer io.Writer, coverage inventory.Coverage) error {
 }
 
 // abbrevColumns caps an abbreviated identifier at 12 characters plus the
-// ellipsis, so the table fits a normal terminal. JSON and CSV keep the full
-// values.
+// ellipsis, so the table fits a normal terminal. JSON keeps the full values;
+// CSV keeps them up to its cell cap and formula guard.
 const abbrevColumns = 13
 
 func displayFingerprint(value string) string {
@@ -317,15 +317,47 @@ func displayFingerprint(value string) string {
 }
 
 // displayIssuer shows the issuer's common name instead of the full
-// distinguished name. A value without a CN keeps its full text.
+// distinguished name. A value without a CN keeps its full text. It splits
+// only on the unescaped ',' and '+' separators pkix.Name.String emits, so
+// an escaped separator or a '/' or ';' inside a value stays part of it.
 func displayIssuer(value string) string {
-	for _, field := range strings.FieldsFunc(value, func(r rune) bool { return r == ',' || r == '/' || r == ';' }) {
+	var fields []string
+	start := 0
+	for i := 0; i < len(value); i++ {
+		if value[i] == '\\' {
+			i++
+			continue
+		}
+		if value[i] == ',' || value[i] == '+' {
+			fields = append(fields, value[start:i])
+			start = i + 1
+		}
+	}
+	fields = append(fields, value[start:])
+	for _, field := range fields {
 		field = strings.TrimSpace(field)
 		if len(field) > 3 && strings.EqualFold(field[:3], "CN=") {
-			return field[3:]
+			return unescapeDN(field[3:])
 		}
 	}
 	return value
+}
+
+// unescapeDN turns the backslash escapes pkix.Name.String writes back into
+// the characters they stand for.
+func unescapeDN(value string) string {
+	if !strings.Contains(value, `\`) {
+		return value
+	}
+	var out strings.Builder
+	out.Grow(len(value))
+	for i := 0; i < len(value); i++ {
+		if value[i] == '\\' && i+1 < len(value) {
+			i++
+		}
+		out.WriteByte(value[i])
+	}
+	return out.String()
 }
 
 func displayOwners(owners []owner.Owner) string {
