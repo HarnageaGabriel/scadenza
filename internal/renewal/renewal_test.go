@@ -298,22 +298,25 @@ func cadenceHistory(now time.Time, offsets []int) []Issuance {
 // history of exact-name-set issuances classifies a certificate as automatic
 // when no other mechanism was found, and every guardrail keeps a weaker history
 // unknown. The base certificate lives 90 days, so 85% of its lifetime is 76.5
-// days and the regular history renews every 60 days.
+// days and the regular history renews every 60 days; with a lifetime of at most
+// 100 days, two or three issuances 50-75% of the lifetime apart are enough.
 func TestClassifyInfersAutomaticFromCadence(t *testing.T) {
 	regular := []int{7, 67, 127, 187, 247, 307}
 	cases := []struct {
-		name         string
-		mutate       func(*Input)
-		wantMode     Mode
-		wantHealth   Health
-		wantInferred bool
+		name          string
+		mutate        func(*Input)
+		wantMode      Mode
+		wantHealth    Health
+		wantInferred  bool
+		wantIssuances string
 	}{
 		{
-			name:         "six regular recent issuances are automatic, health stays unknown",
-			mutate:       func(in *Input) { in.CT = cadenceHistory(in.Now, regular) },
-			wantMode:     ModeAutomatic,
-			wantHealth:   HealthUnknown,
-			wantInferred: true,
+			name:          "six regular recent issuances are automatic, health stays unknown",
+			mutate:        func(in *Input) { in.CT = cadenceHistory(in.Now, regular) },
+			wantMode:      ModeAutomatic,
+			wantHealth:    HealthUnknown,
+			wantInferred:  true,
+			wantIssuances: "6",
 		},
 		{
 			name: "two CAs issuing the same day each round count once per round",
@@ -326,13 +329,55 @@ func TestClassifyInfersAutomaticFromCadence(t *testing.T) {
 					in.CT = append(in.CT, issuance)
 				}
 			},
-			wantMode:     ModeAutomatic,
-			wantHealth:   HealthUnknown,
-			wantInferred: true,
+			wantMode:      ModeAutomatic,
+			wantHealth:    HealthUnknown,
+			wantInferred:  true,
+			wantIssuances: "6",
 		},
 		{
-			name:       "fewer than four issuances stay unknown",
-			mutate:     func(in *Input) { in.CT = cadenceHistory(in.Now, regular[:3]) },
+			name:       "three issuances with an out-of-window interval stay unknown",
+			mutate:     func(in *Input) { in.CT = cadenceHistory(in.Now, []int{7, 77, 137}) },
+			wantMode:   ModeUnknown,
+			wantHealth: HealthUnknown,
+		},
+		{
+			name:          "two issuances 60 days apart with a 90-day lifetime are automatic",
+			mutate:        func(in *Input) { in.CT = cadenceHistory(in.Now, []int{7, 67}) },
+			wantMode:      ModeAutomatic,
+			wantHealth:    HealthUnknown,
+			wantInferred:  true,
+			wantIssuances: "2",
+		},
+		{
+			name:       "two issuances 89 days apart stay unknown",
+			mutate:     func(in *Input) { in.CT = cadenceHistory(in.Now, []int{1, 90}) },
+			wantMode:   ModeUnknown,
+			wantHealth: HealthUnknown,
+		},
+		{
+			name:       "two issuances 10 days apart stay unknown",
+			mutate:     func(in *Input) { in.CT = cadenceHistory(in.Now, []int{1, 11}) },
+			wantMode:   ModeUnknown,
+			wantHealth: HealthUnknown,
+		},
+		{
+			name: "two issuances with a 200-day lifetime stay unknown",
+			mutate: func(in *Input) {
+				in.NotAfter = in.NotBefore.Add(200 * 24 * time.Hour)
+				in.CT = cadenceHistory(in.Now, []int{20, 140})
+			},
+			wantMode:   ModeUnknown,
+			wantHealth: HealthUnknown,
+		},
+		{
+			name:       "a stale pair stays unknown",
+			mutate:     func(in *Input) { in.CT = cadenceHistory(in.Now, []int{80, 140}) },
+			wantMode:   ModeUnknown,
+			wantHealth: HealthUnknown,
+		},
+		{
+			name:       "three issuances with one interval below the window stay unknown",
+			mutate:     func(in *Input) { in.CT = cadenceHistory(in.Now, []int{5, 65, 80}) },
 			wantMode:   ModeUnknown,
 			wantHealth: HealthUnknown,
 		},
@@ -397,7 +442,7 @@ func TestClassifyInfersAutomaticFromCadence(t *testing.T) {
 			}
 			if test.wantInferred {
 				for _, want := range []struct{ fact, value string }{
-					{FactCTCadenceIssuances, "6"},
+					{FactCTCadenceIssuances, test.wantIssuances},
 					{FactCTCadenceMedianIntervalDays, "60"},
 					{FactCTCadenceLifetimeDays, "90"},
 					{FactCTCadenceInferred, "automatic"},

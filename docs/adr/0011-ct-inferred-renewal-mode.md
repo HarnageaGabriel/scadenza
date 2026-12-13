@@ -28,6 +28,15 @@ holds:
    lifetime before the evaluation instant, so a history that stopped does not
    classify.
 
+CT sources such as Cert Spotter return only unexpired certificates, so a
+90-day certificate renewed every ~60 days shows only two issuances and the
+four-issuance rule never fires for it. Therefore, when the issued lifetime is
+at most 100 days, two or three collapsed issuances in the window are enough
+when every interval is between 50% and 75% of the lifetime (inclusive). This
+is a weaker inference — one or two intervals are less evidence than three —
+but it keeps every other guardrail, including the currency check, and is still
+labelled by `ct-cadence-inferred`.
+
 The verdict records four evidence facts with source `ct`:
 `ct-cadence-issuances`, `ct-cadence-median-interval-days`,
 `ct-cadence-lifetime-days`, and `ct-cadence-inferred=automatic`.
@@ -44,7 +53,7 @@ decision 5 stands, and missing evidence is still `unknown`, never a guess.
 ## Consequences
 
 Fewer publicly renewed certificates are `unknown`, and every inferred mode is
-explainable from the recorded facts. The thresholds are conservative: a short,
+explainable from the recorded facts. The thresholds are conservative: an
 irregular, expired, or stale history stays `unknown`. An automation that
 stopped recently keeps the `automatic` label until the history goes stale, and
 health stays `unknown`, so scadenza claims no operational confirmation. The

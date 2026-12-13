@@ -122,10 +122,15 @@ exists for it, a regular and current renewal history is enough to call it
 - The issuances carry exactly the certificate's name set: no missing name and
   no extra name.
 - At least four collapsed issuances fall in the fixed 365-day window (three
-  intervals).
-- Every interval is at most 85% of the issued lifetime: each renewal happened
-  before expiry.
-- The intervals are regular: the largest is at most 1.5 times the smallest.
+  intervals), every interval is at most 85% of the issued lifetime (each
+  renewal happened before expiry), and the intervals are regular: the largest
+  is at most 1.5 times the smallest.
+- Alternatively, when the issued lifetime is at most 100 days, two or three
+  collapsed issuances in the window are enough when every interval is between
+  50% and 75% of the lifetime (inclusive). CT sources such as Cert Spotter
+  return only unexpired certificates, so a 90-day certificate renewed every
+  ~60 days shows only two issuances. This is a weaker inference, labelled the
+  same way.
 - The history is still current: the most recent issuance is at most 85% of the
   lifetime before the evaluation instant, so a history that stopped does not
   classify.

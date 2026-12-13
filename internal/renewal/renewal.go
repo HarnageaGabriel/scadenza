@@ -583,15 +583,19 @@ func collapseNearbyIssuances(instants []time.Time) []time.Time {
 // certificate as automatic from its own renewal history, and nil when the
 // history is not strong enough. It is only used when no other branch found a
 // mechanism. The conditions are strict and explainable: the issuances must have
-// exactly the certificate's name set, at least four must fall in the 365-day
-// window (three intervals), every interval must renew before expiry (at most
-// 85% of the issued lifetime), the intervals must be regular (the largest at
-// most 1.5 times the smallest), and the history must still be current: the most
-// recent issuance is at most 85% of the lifetime before the evaluation instant,
-// so a history that stopped does not classify. Repetition is the evidence;
-// there is no issuer allowlist, so a CA below a reseller (for example
-// Cloudflare through SSL.com) is not excluded. CT never infers manual. See
-// ADR 0011.
+// exactly the certificate's name set and fall in the 365-day window. With at
+// least four collapsed issuances (three intervals), every interval must renew
+// before expiry (at most 85% of the issued lifetime) and the intervals must be
+// regular (the largest at most 1.5 times the smallest). CT sources such as Cert
+// Spotter return only unexpired certificates, so a short-lived certificate
+// renewed regularly shows few issuances: with a lifetime of at most 100 days,
+// two or three collapsed issuances are enough when every interval is between
+// 50% and 75% of the lifetime (inclusive). Both paths require the history to
+// still be current: the most recent issuance is at most 85% of the lifetime
+// before the evaluation instant, so a history that stopped does not classify.
+// Repetition is the evidence; there is no issuer allowlist, so a CA below a
+// reseller (for example Cloudflare through SSL.com) is not excluded. CT never
+// infers manual. See ADR 0011.
 func inferAutomaticFromCadence(in Input) []Evidence {
 	lifetime := in.NotAfter.Sub(in.NotBefore)
 	if lifetime <= 0 {
@@ -617,25 +621,40 @@ func inferAutomaticFromCadence(in Input) []Evidence {
 		instants = append(instants, issuance.NotBefore)
 	}
 	instants = collapseNearbyIssuances(instants)
-	if len(instants) < 4 {
+	if len(instants) < 2 {
 		return nil
 	}
 	renewBeforeExpiry := time.Duration(float64(lifetime) * 0.85)
-	minInterval, maxInterval := instants[1].Sub(instants[0]), instants[1].Sub(instants[0])
-	for index := 1; index < len(instants); index++ {
-		interval := instants[index].Sub(instants[index-1])
-		if interval > renewBeforeExpiry {
+	if len(instants) < 4 {
+		// CT sources return only unexpired certificates, so a short-lived
+		// certificate renewed regularly shows few issuances (ADR 0011).
+		if lifetime > 100*24*time.Hour {
 			return nil
 		}
-		if interval < minInterval {
-			minInterval = interval
+		low, high := time.Duration(float64(lifetime)*0.5), time.Duration(float64(lifetime)*0.75)
+		for index := 1; index < len(instants); index++ {
+			interval := instants[index].Sub(instants[index-1])
+			if interval < low || interval > high {
+				return nil
+			}
 		}
-		if interval > maxInterval {
-			maxInterval = interval
+	} else {
+		minInterval, maxInterval := instants[1].Sub(instants[0]), instants[1].Sub(instants[0])
+		for index := 1; index < len(instants); index++ {
+			interval := instants[index].Sub(instants[index-1])
+			if interval > renewBeforeExpiry {
+				return nil
+			}
+			if interval < minInterval {
+				minInterval = interval
+			}
+			if interval > maxInterval {
+				maxInterval = interval
+			}
 		}
-	}
-	if float64(maxInterval) > 1.5*float64(minInterval) {
-		return nil
+		if float64(maxInterval) > 1.5*float64(minInterval) {
+			return nil
+		}
 	}
 	if in.Now.Sub(instants[len(instants)-1]) > renewBeforeExpiry {
 		return nil
