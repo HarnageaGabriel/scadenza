@@ -1,13 +1,13 @@
-FINGERPRINT SHA256                                                SERIAL  DAYS  100D     MODE     HEALTH   PUBLIC   OBSERVATIONS         ISSUER                NAMES                         OWNERS
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  0a      90    ok       unknown  unknown  yes      ct-certspotter, tls  CN=Example Live Root  example.com, www.example.com  -
-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb          200   exceeds  unknown  unknown  unknown  ct-certspotter       CN=Example Root       api.example.com               -
-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc          90    ok       unknown  unknown  unknown  ct-certspotter       CN=Example Root       *.example.com                 -
-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd  0d      90    ok       unknown  unknown  no       tls                  CN=Self Signed        example.com                   -
+FINGERPRINT SHA256  SERIAL  DAYS  100D     MODE     HEALTH   PUBLIC   OBSERVATIONS         ISSUER             NAMES                         OWNERS
+aaaaaaaaaaaa…       0a      90    ok       unknown  unknown  yes      ct-certspotter, tls  Example Live Root  example.com, www.example.com  -
+bbbbbbbbbbbb…               200   exceeds  unknown  unknown  unknown  ct-certspotter       Example Root       api.example.com               -
+cccccccccccc…               90    ok       unknown  unknown  unknown  ct-certspotter       Example Root       *.example.com                 -
+dddddddddddd…       0d      90    ok       unknown  unknown  no       tls                  Self Signed        example.com                   -
 FINDINGS
-KIND          FINGERPRINT                                                       NAMES                         DETAIL
-exceeds-100d  bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb  api.example.com               validity exceeds 100 days; renewal must fit the 100-day limit
-live_only     dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd  example.com                   presented by a probed host but absent from Certificate Transparency results; private_or_untrusted
-matched       aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  example.com, www.example.com  presented by a probed host and issued in Certificate Transparency
-not_checked   bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb  api.example.com               not verified as absent: api.example.com (probe-error:refused)
-not_checked   cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc  *.example.com                 not verified as absent: *.example.com (wildcard)
+KIND          FINGERPRINT    NAMES                         DETAIL
+exceeds-100d  bbbbbbbbbbbb…  api.example.com               validity exceeds 100 days; renewal must fit the 100-day limit
+live_only     dddddddddddd…  example.com                   presented by a probed host but absent from Certificate Transparency results; private_or_untrusted
+matched       aaaaaaaaaaaa…  example.com, www.example.com  presented by a probed host and issued in Certificate Transparency
+not_checked   bbbbbbbbbbbb…  api.example.com               not verified as absent: api.example.com (probe-error:refused)
+not_checked   cccccccccccc…  *.example.com                 not verified as absent: *.example.com (wildcard)
 COVERAGE requested=3 probed=2 failed=1 not_checked=3 ratio=66.67% sources=azure-keyvault:not_requested,certspotter:ok,crtsh:not_requested,kube:not_requested,tls:partial

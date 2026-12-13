@@ -358,7 +358,13 @@ JSON follows [`scadenza.scan/v1`](../schema/scan-v1.schema.json) and contains
 `findings`, `unresolved`, `probe_errors`, `diagnostics`, `owners`, and
 `coverage`. The table prints the certificates (with `MODE` and `HEALTH`), the
 findings summary, a `RISKS` summary when any certificate has a risk, and the
-one-line coverage summary. CSV emits one row per (certificate, observation).
+one-line coverage summary. The table abbreviates fingerprints and serials to
+12 characters plus an ellipsis and shows the issuer's common name instead of
+the full distinguished name, so it fits a normal terminal. `--format json`
+always carries the full fingerprint, serial, and issuer. `--format csv` keeps
+them too, up to the 256-display-column cell cap and the formula-injection
+guard that apply to every CSV cell (see [Untrusted text](#untrusted-text)).
+CSV emits one row per (certificate, observation).
 
 ### Untrusted text
 
