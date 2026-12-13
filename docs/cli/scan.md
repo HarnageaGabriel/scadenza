@@ -250,6 +250,13 @@ The live certificate is verified separately against the system roots (see
 or `null` (unknown for CT-only certificates). `exceeds` is computed from the
 exact, unrounded validity duration, as in `scadenza ct`.
 
+A certificate that expired before the evaluation instant (`--now`) and is known
+only from Certificate Transparency is omitted from `certificates` and
+`findings`: it is issuance history, not inventory. Its records still feed the CT
+cadence evidence of the certificates that remain, so a current certificate
+renewed regularly can still be classified `automatic`. A certificate observed
+live, in Kubernetes, or in Key Vault is listed even when expired.
+
 ## Dated policy
 
 Each certificate carries a `policy` object computed from its `not_before`:
@@ -269,8 +276,9 @@ never a compliance verdict.
 
 A live certificate that does not fit the limit in force at issuance also
 produces a `not-compliant-at-issuance` finding, which is in the default failure
-policy. A certificate already expired at `--now` is `not_checked` and does not
-produce this blocking finding.
+policy. A listed certificate already expired at `--now` is `not_checked` and
+does not produce this blocking finding; an expired certificate known only from
+CT is omitted entirely (see [Correlation rules](#correlation-rules)).
 
 ## Findings
 
@@ -281,7 +289,8 @@ Findings are deterministic and sorted. The kinds are:
   marked `private_or_untrusted` when the chain did not verify. Fails by default.
 - `unknown` - the CT record carries neither a fingerprint nor a serial number,
   so it cannot be correlated with anything. This is decided before the deferral
-  rule below, so such a record is `unknown` even when it is expired.
+  rule below; an expired CT-only record is dropped instead (see
+  [Correlation rules](#correlation-rules)).
 - `not_checked` - the comparison was deferred: the certificate already expired,
   no in-scope name was probed, or a relevant name was not observed live as
   served by that host (unprobed, over the cap, a wildcard, or a failed probe).

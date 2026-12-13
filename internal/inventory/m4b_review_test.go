@@ -20,7 +20,7 @@ func TestRenewalCadenceCollapsesOneIssuance(t *testing.T) {
 		{DedupKey: "precert", Fingerprint: fingerprint("a"), Serial: "1a", Issuer: "CN=Example", SubjectNames: []string{"example.com"}, NotBefore: notBefore, NotAfter: notAfter, Source: "certspotter"},
 		{DedupKey: "final", Fingerprint: fingerprint("b"), Serial: "1a", Issuer: "CN=Example", SubjectNames: []string{"example.com"}, NotBefore: notBefore, NotAfter: notAfter, Source: "crtsh"},
 	}
-	certificates, _ := Correlate(Input{Domains: []string{"example.com"}, CT: records, Now: time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)})
+	certificates, _ := Correlate(Input{Domains: []string{"example.com"}, CT: records, Now: time.Date(2025, 11, 1, 0, 0, 0, 0, time.UTC)})
 	if len(certificates) != 2 {
 		t.Fatalf("certificates = %d, want 2 (one per fingerprint)", len(certificates))
 	}
@@ -47,7 +47,7 @@ func TestRenewalCadenceDeduplicatesOverlappingQueries(t *testing.T) {
 	notAfter := notBefore.AddDate(0, 0, 90)
 	record := ct.Certificate{DedupKey: "one", Fingerprint: fingerprint("c"), Serial: "2b", Issuer: "CN=Example", SubjectNames: []string{"example.com", "www.example.com"}, NotBefore: notBefore, NotAfter: notAfter, Source: "certspotter"}
 	records := []ct.Certificate{record, record}
-	certificates, _ := Correlate(Input{Domains: []string{"example.com"}, CT: records, Now: time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)})
+	certificates, _ := Correlate(Input{Domains: []string{"example.com"}, CT: records, Now: time.Date(2025, 11, 1, 0, 0, 0, 0, time.UTC)})
 	if len(certificates) != 1 {
 		t.Fatalf("certificates = %d, want 1", len(certificates))
 	}

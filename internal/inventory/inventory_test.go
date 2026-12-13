@@ -6,9 +6,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/HarnageaGabriel/scadenza/internal/azurekv"
 	"github.com/HarnageaGabriel/scadenza/internal/ct"
 	"github.com/HarnageaGabriel/scadenza/internal/kube"
 	"github.com/HarnageaGabriel/scadenza/internal/owner"
+	"github.com/HarnageaGabriel/scadenza/internal/renewal"
 	"github.com/HarnageaGabriel/scadenza/internal/tlsprobe"
 	"github.com/google/go-cmp/cmp"
 )
@@ -66,10 +68,10 @@ func TestCorrelateDiffCategories(t *testing.T) {
 			wantKinds: []string{KindNotChecked},
 		},
 		{
-			name:      "not checked expired",
+			name:      "expired CT-only dropped",
 			domains:   []string{"example.com"},
-			ct:        []ct.Certificate{{Fingerprint: "ex", SubjectNames: []string{"old.example.com"}, Issuer: "CN=CA", NotBefore: date(1, time.May), NotAfter: date(1, time.June), Source: "certspotter", DedupKey: "5"}},
-			wantKinds: []string{KindNotChecked},
+			ct:        []ct.Certificate{{Fingerprint: "ex", SubjectNames: []string{"old.example.com"}, Issuer: "CN=CA", NotBefore: date(1, time.January), NotAfter: date(15, time.January), Source: "certspotter", DedupKey: "5"}},
+			wantKinds: []string{},
 		},
 		{
 			name:      "san of another host is not observed",
@@ -85,13 +87,12 @@ func TestCorrelateDiffCategories(t *testing.T) {
 			wantKinds: []string{KindUnknown},
 		},
 		{
-			// An expired record that also lacks a fingerprint and serial is
-			// unknown, not not_checked: the correlation check precedes the
-			// deferral rules. See docs/cli/scan.md.
-			name:      "unknown precedes expired deferral",
+			// An expired CT-only record is dropped even when it lacks a
+			// fingerprint and serial. See docs/cli/scan.md.
+			name:      "expired CT-only dropped without fingerprint or serial",
 			domains:   []string{"example.com"},
 			ct:        []ct.Certificate{{SubjectNames: []string{"old.example.com"}, Issuer: "CN=CA", NotBefore: date(1, time.January), NotAfter: date(5, time.January), Source: "crtsh", DedupKey: "12"}},
-			wantKinds: []string{KindUnknown},
+			wantKinds: []string{},
 		},
 		{
 			name:    "crtsh correlates by issuer and serial",
@@ -166,6 +167,68 @@ func TestCorrelateDiffCategories(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestExpiredCTOnlyDroppedButKeptAsHistory(t *testing.T) {
+	now := date(1, time.June)
+	expired := ct.Certificate{Fingerprint: "old", SubjectNames: []string{"example.com"}, Issuer: "CN=CA", NotBefore: date(1, time.January), NotAfter: date(1, time.March), Source: "crtsh", DedupKey: "old"}
+
+	t.Run("expired CT-only is not listed", func(t *testing.T) {
+		certificates, findings := Correlate(Input{Domains: []string{"example.com"}, CT: []ct.Certificate{expired}, Now: now})
+		if len(certificates) != 0 || len(findings) != 0 {
+			t.Fatalf("certificates = %+v, findings = %+v, want both empty", certificates, findings)
+		}
+	})
+
+	t.Run("expired live-observed is kept", func(t *testing.T) {
+		live := tlsprobe.Result{Host: "example.com", Port: 443, Fingerprint: "old", Names: []string{"example.com"}, Issuer: "CN=CA", NotBefore: date(1, time.January), NotAfter: date(1, time.March), Trusted: true}
+		certificates, findings := Correlate(Input{Domains: []string{"example.com"}, CT: []ct.Certificate{expired}, Live: []tlsprobe.Result{live}, Now: now})
+		if len(certificates) != 1 || certificates[0].Fingerprint != "old" {
+			t.Fatalf("certificates = %+v, want the expired live certificate kept", certificates)
+		}
+		if len(findings) != 1 || findings[0].Kind != KindMatched {
+			t.Fatalf("findings = %+v, want one matched", findings)
+		}
+	})
+
+	t.Run("expired kube-observed is kept", func(t *testing.T) {
+		secret := kube.Certificate{Fingerprint: "old", DedupKey: "ns/secret", Names: []string{"example.com"}, NotBefore: date(1, time.January), NotAfter: date(1, time.March)}
+		certificates, findings := Correlate(Input{Domains: []string{"example.com"}, CT: []ct.Certificate{expired}, Kube: []kube.Certificate{secret}, Now: now})
+		if len(certificates) != 1 || certificates[0].Fingerprint != "old" {
+			t.Fatalf("certificates = %+v, want the expired Kubernetes certificate kept", certificates)
+		}
+		if len(findings) != 1 || findings[0].Kind != KindNotChecked {
+			t.Fatalf("findings = %+v, want one not_checked", findings)
+		}
+	})
+
+	t.Run("expired Key Vault-observed is kept", func(t *testing.T) {
+		vault := azurekv.Certificate{Fingerprint: "old", Names: []string{"example.com"}, NotBefore: date(1, time.January), NotAfter: date(1, time.March), Facts: azurekv.Facts{Vault: "v", Name: "n", Version: "1"}}
+		certificates, findings := Correlate(Input{Domains: []string{"example.com"}, CT: []ct.Certificate{expired}, Azure: []azurekv.Certificate{vault}, Now: now})
+		if len(certificates) != 1 || certificates[0].Fingerprint != "old" {
+			t.Fatalf("certificates = %+v, want the expired Key Vault certificate kept", certificates)
+		}
+		if len(findings) != 1 || findings[0].Kind != KindNotChecked {
+			t.Fatalf("findings = %+v, want one not_checked", findings)
+		}
+	})
+
+	t.Run("expired CT history still classifies the current certificate", func(t *testing.T) {
+		historyOne := ct.Certificate{Fingerprint: "h1", SubjectNames: []string{"example.com"}, Issuer: "CN=CA", NotBefore: date(22, time.January), NotAfter: date(23, time.March), Source: "crtsh", DedupKey: "h1"}
+		historyTwo := ct.Certificate{Fingerprint: "h2", SubjectNames: []string{"example.com"}, Issuer: "CN=CA", NotBefore: date(23, time.March), NotAfter: date(22, time.May), Source: "crtsh", DedupKey: "h2"}
+		current := ct.Certificate{Fingerprint: "cur", SubjectNames: []string{"example.com"}, Issuer: "CN=CA", NotBefore: date(22, time.May), NotAfter: date(20, time.August), Source: "crtsh", DedupKey: "cur"}
+		live := tlsprobe.Result{Host: "example.com", Port: 443, Fingerprint: "cur", Names: []string{"example.com"}, Issuer: "CN=CA", NotBefore: date(22, time.May), NotAfter: date(20, time.August), Trusted: true}
+		certificates, findings := Correlate(Input{Domains: []string{"example.com"}, CT: []ct.Certificate{historyOne, historyTwo, current}, Live: []tlsprobe.Result{live}, Now: now})
+		if len(certificates) != 1 || certificates[0].Fingerprint != "cur" {
+			t.Fatalf("certificates = %+v, want only the current certificate", certificates)
+		}
+		if certificates[0].Renewal.Mode != renewal.ModeAutomatic {
+			t.Fatalf("renewal = %+v, want automatic inferred from the expired CT history", certificates[0].Renewal)
+		}
+		if len(findings) != 1 || findings[0].Kind != KindMatched {
+			t.Fatalf("findings = %+v, want one matched", findings)
+		}
+	})
 }
 
 func TestCorrelateKubeNamesAndExpiry(t *testing.T) {

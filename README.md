@@ -89,6 +89,7 @@ DAYS  100D     MODE       NAMES
 183   exceeds  unknown    dev.gtm.github.com
 197   exceeds  unknown    gsnlink.github.com
 
+RENEWAL certificates=76 automatic=48 manual=0 unknown=28
 COVERAGE requested=42 probed=37 failed=5 not_checked=27 ratio=88.10% sources=azure-keyvault:not_requested,certspotter:ok,crtsh:not_requested,kube:not_requested,tls:partial
 ```
 
