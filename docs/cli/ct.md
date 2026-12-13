@@ -26,7 +26,7 @@ Options:
 
 Set `SCADENZA_CERTSPOTTER_KEY` to an optional Cert Spotter API key. It is sent only as a Bearer authorization header and is never accepted as a flag or printed.
 
-Results are sorted by `not_before` descending, then fingerprint, dedup key, issuer, serial, and joined names (a total order, so output is deterministic). Subject names are lowercased, deduplicated, and sorted. CSV joins names with one space; the table shows three names followed by `+N more`. JSON follows [`scadenza.ct/v1`](../schema/ct-v1.schema.json).
+Results are sorted by `not_before` descending, then fingerprint, dedup key, issuer, serial, and joined names (a total order, so output is deterministic). Subject names are lowercased, deduplicated, and sorted. CSV joins names with one space; the table shows three names followed by `+N more`. The table abbreviates fingerprints and serials to 12 characters plus an ellipsis and shows the issuer's common name instead of the full distinguished name; `--format json` and `--format csv` keep the full values. JSON follows [`scadenza.ct/v1`](../schema/ct-v1.schema.json).
 
 `lifetime_days` is the integer number of complete 24-hour periods between `not_before` and `not_after` (fractional periods are discarded). `verdict_100d` is computed from the exact, unrounded validity duration: `ok` when it is at most 100*24h and `exceeds` when strictly greater (100d+1s exceeds). So the floored `lifetime_days` is display only; for example 100d+1s shows `100` but is `exceeds`. This is a pure lifetime check against the maximum validity for certificates issued on or after 2027-03-15; it does not decide trust or renewal readiness.
 

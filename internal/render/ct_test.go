@@ -236,12 +236,48 @@ func TestCTTableASCIIOutputUnchanged(t *testing.T) {
 	if err := CT(&output, "table", CTDocument{Certificates: []ct.Certificate{certificate, certificate}}); err != nil {
 		t.Fatal(err)
 	}
-	const want = `NOT BEFORE  NOT AFTER   DAYS  100D  FINGERPRINT SHA256                                                SERIAL  REVOKED  ISSUER         NAMES                             SOURCE
-2026-01-01  2026-04-01  90    ok    aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  1b      -        CN=Example CA  api.example.com, www.example.com  test
-2026-01-01  2026-04-01  90    ok    aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  1b      -        CN=Example CA  api.example.com, www.example.com  test
+	const want = `NOT BEFORE  NOT AFTER   DAYS  100D  FINGERPRINT SHA256  SERIAL  REVOKED  ISSUER      NAMES                             SOURCE
+2026-01-01  2026-04-01  90    ok    aaaaaaaaaaaa…       1b      -        Example CA  api.example.com, www.example.com  test
+2026-01-01  2026-04-01  90    ok    aaaaaaaaaaaa…       1b      -        Example CA  api.example.com, www.example.com  test
 `
 	if output.String() != want {
 		t.Fatalf("ASCII table output changed:\ngot  %q\nwant %q", output.String(), want)
+	}
+}
+
+func TestCTTableAbbreviatesIdentifiers(t *testing.T) {
+	fingerprint := strings.Repeat("a", 64)
+	serial := strings.Repeat("f", 40)
+	issuer := "CN=Example CA, O=Org, C=US"
+	document := CTDocument{Certificates: []ct.Certificate{{
+		Fingerprint: fingerprint, Serial: serial, SubjectNames: []string{"api.example.com"}, Issuer: issuer,
+		NotBefore: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), NotAfter: time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC),
+		LifetimeDays: 90, Verdict100D: "ok", Source: "test",
+	}}}
+	var table bytes.Buffer
+	if err := CT(&table, "table", document); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{fingerprint[:12] + "…", serial[:12] + "…", "Example CA"} {
+		if !strings.Contains(table.String(), want) {
+			t.Errorf("table missing %q:\n%s", want, table.String())
+		}
+	}
+	for _, absent := range []string{fingerprint, serial, "O=Org"} {
+		if strings.Contains(table.String(), absent) {
+			t.Errorf("table carries the full value %q:\n%s", absent, table.String())
+		}
+	}
+	for _, format := range []string{"json", "csv"} {
+		var output bytes.Buffer
+		if err := CT(&output, format, document); err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{fingerprint, serial, issuer} {
+			if !strings.Contains(output.String(), want) {
+				t.Errorf("%s missing the full value %q", format, want)
+			}
+		}
 	}
 }
 
