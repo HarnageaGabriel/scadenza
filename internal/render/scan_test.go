@@ -549,6 +549,25 @@ func TestScanTableGroupsNotCheckedByReason(t *testing.T) {
 	}
 }
 
+func TestNotCheckedReasons(t *testing.T) {
+	cases := []struct {
+		name   string
+		detail string
+		want   []string
+	}{
+		{"fixed sentence", "certificate expired before the scan; not compared", []string{"certificate expired before the scan; not compared"}},
+		{"comma in name", "not verified as absent: Acme, Inc. (probe-error:dns), b.example.com (wildcard)", []string{"probe-error:dns", "wildcard"}},
+		{"paren in name", "not verified as absent: a (b.example.com (probe-error:dns)", []string{"probe-error:dns"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := notCheckedReasons(tc.detail); !slices.Equal(got, tc.want) {
+				t.Errorf("notCheckedReasons(%q) = %q, want %q", tc.detail, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestDisplayIssuer(t *testing.T) {
 	cases := []struct {
 		name  string

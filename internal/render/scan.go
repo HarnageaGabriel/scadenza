@@ -231,10 +231,14 @@ func notCheckedReasons(detail string) []string {
 	if !strings.HasPrefix(detail, prefix) {
 		return []string{detail}
 	}
+	list := strings.TrimPrefix(detail, prefix)
+	if !strings.HasSuffix(list, ")") {
+		return []string{detail}
+	}
 	reasons := []string{}
-	for _, entry := range strings.Split(strings.TrimPrefix(detail, prefix), ", ") {
-		if open := strings.LastIndex(entry, " ("); open >= 0 && strings.HasSuffix(entry, ")") {
-			entry = entry[open+2 : len(entry)-1]
+	for _, entry := range strings.Split(strings.TrimSuffix(list, ")"), "), ") {
+		if open := strings.LastIndex(entry, " ("); open >= 0 {
+			entry = entry[open+2:]
 		}
 		reasons = append(reasons, entry)
 	}
