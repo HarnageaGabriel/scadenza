@@ -1,0 +1,106 @@
+name: scadenza scan
+description: >-
+  Build scadenza from this checkout and run a certificate scan. The step exits
+  with scadenza's exit code, so selected findings fail the job. Linux runners
+  only.
+inputs:
+  domains:
+    description: Newline-separated list of domains to query in CT and probe.
+    required: false
+    default: ""
+  hosts:
+    description: Newline-separated list of explicit hosts (host[:port]) to probe.
+    required: false
+    default: ""
+  config:
+    description: >-
+      Path to a scadenza YAML configuration file. Its `renewal:` map is how you
+      declare certificates that are renewed by hand (domain: manual).
+    required: false
+    default: ""
+  fail-on:
+    description: >-
+      Comma-separated finding kinds that fail the job (exit 3), or `none` alone.
+      The default is the CLI default plus manual-renewal-after-limit.
+    required: false
+    default: live_only,not-compliant-at-issuance,renew-before-exceeds-lifetime,renewal-degraded,manual-renewal-after-limit
+  min-coverage:
+    description: >-
+      Optional minimum probe coverage percentage (0-100); the scan exits 5
+      below it.
+    required: false
+    default: ""
+  output:
+    description: File path for the JSON report; written even when the scan fails.
+    required: false
+    default: scadenza.json
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version-file: ${{ github.action_path }}/go.mod
+        cache: false
+    - name: Build scadenza
+      shell: bash
+      run: go build -C "${{ github.action_path }}" -o "$RUNNER_TEMP/scadenza" ./cmd/scadenza
+    - name: Scan
+      shell: bash
+      env:
+        INPUT_DOMAINS: ${{ inputs.domains }}
+        INPUT_HOSTS: ${{ inputs.hosts }}
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_MIN_COVERAGE: ${{ inputs.min-coverage }}
+        INPUT_OUTPUT: ${{ inputs.output }}
+      run: |
+        set -euo pipefail
+        domains=()
+        while IFS= read -r line; do
+          line="${line%$'\r'}"
+          if [ -n "$line" ]; then
+            domains+=("$line")
+          fi
+        done <<< "$INPUT_DOMAINS"
+        hosts=()
+        while IFS= read -r line; do
+          line="${line%$'\r'}"
+          if [ -n "$line" ]; then
+            hosts+=("$line")
+          fi
+        done <<< "$INPUT_HOSTS"
+        if [ "${#domains[@]}" -eq 0 ] && [ "${#hosts[@]}" -eq 0 ] && [ -z "$INPUT_CONFIG" ]; then
+          echo "::error::set at least one of the domains, hosts, or config inputs" >&2
+          exit 2
+        fi
+        args=(scan --format json --fail-on "$INPUT_FAIL_ON")
+        for domain in "${domains[@]}"; do
+          args+=(--domain "$domain")
+        done
+        for host in "${hosts[@]}"; do
+          args+=(--host "$host")
+        done
+        if [ -n "$INPUT_CONFIG" ]; then
+          args+=(--config "$INPUT_CONFIG")
+        fi
+        if [ -n "$INPUT_MIN_COVERAGE" ]; then
+          args+=(--min-coverage "$INPUT_MIN_COVERAGE")
+        fi
+        status=0
+        "$RUNNER_TEMP/scadenza" "${args[@]}" > "$INPUT_OUTPUT" || status=$?
+        if [ -s "$INPUT_OUTPUT" ] && command -v jq >/dev/null 2>&1; then
+          {
+            echo "## scadenza scan"
+            echo
+            echo "Exit code: $status. Report: \`$INPUT_OUTPUT\`."
+            echo
+            echo "### Findings"
+            echo
+            jq -r 'if (.findings | length) == 0 then "None." else (.findings | group_by(.kind) | map("- `\(.[0].kind)`: \(length)") | .[]) end' "$INPUT_OUTPUT"
+            echo
+            echo "### Renewal modes"
+            echo
+            jq -r '[.certificates[]?.renewal.mode // "unknown"] | group_by(.) | map("- `\(.[0])`: \(length)") | .[]' "$INPUT_OUTPUT"
+          } >> "$GITHUB_STEP_SUMMARY"
+        fi
+        exit "$status"
