@@ -5,6 +5,7 @@ Usage: python tools/branding/demo.py
 Commands (lines starting with "$ ") are animated as typed; output lines appear
 one by one. Palette matches the dark theme in tools/branding/readme_art.py.
 """
+# Needs Pillow 10.1 or later (pip install pillow); Consolas is used when present.
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
