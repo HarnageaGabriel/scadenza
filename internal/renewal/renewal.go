@@ -64,27 +64,31 @@ const (
 
 // Stable evidence fact keys.
 const (
-	FactIssuerType           = "issuer-type"
-	FactACMEserver           = "acme-server"
-	FactDuration             = "duration"
-	FactRenewBefore          = "renew-before"
-	FactReady                = "ready"
-	FactStatusNotAfter       = "status-not-after"
-	FactRenewalTime          = "renewal-time"
-	FactRenewalModeDeclared  = "renewal-mode-declared"
-	FactManagerAnnotation    = "cert-manager.io/certificate-name"
-	FactNoManagingController = "no-managing-controller-found"
-	FactCTIssuances365d      = "ct-issuances-365d"
-	FactCTMedianIntervalDays = "ct-median-interval-days"
-	FactRenewalOverdue       = "renewal-overdue"
-	FactNotAfterPassed       = "not-after-passed"
-	FactHealthCapped         = "health-capped-by-issuer-type"
-	FactKeyVaultIssuer       = "issuer"
-	FactKeyVaultValidity     = "policy-validity-months"
-	FactKeyVaultAutoRenew    = "auto-renew"
-	FactKeyVaultEmail        = "email-contacts"
-	FactKeyVaultNoActions    = "no-lifetime-actions"
-	FactDurationSource       = "duration-source"
+	FactIssuerType                  = "issuer-type"
+	FactACMEserver                  = "acme-server"
+	FactDuration                    = "duration"
+	FactRenewBefore                 = "renew-before"
+	FactReady                       = "ready"
+	FactStatusNotAfter              = "status-not-after"
+	FactRenewalTime                 = "renewal-time"
+	FactRenewalModeDeclared         = "renewal-mode-declared"
+	FactManagerAnnotation           = "cert-manager.io/certificate-name"
+	FactNoManagingController        = "no-managing-controller-found"
+	FactCTIssuances365d             = "ct-issuances-365d"
+	FactCTMedianIntervalDays        = "ct-median-interval-days"
+	FactCTCadenceIssuances          = "ct-cadence-issuances"
+	FactCTCadenceMedianIntervalDays = "ct-cadence-median-interval-days"
+	FactCTCadenceLifetimeDays       = "ct-cadence-lifetime-days"
+	FactCTCadenceInferred           = "ct-cadence-inferred"
+	FactRenewalOverdue              = "renewal-overdue"
+	FactNotAfterPassed              = "not-after-passed"
+	FactHealthCapped                = "health-capped-by-issuer-type"
+	FactKeyVaultIssuer              = "issuer"
+	FactKeyVaultValidity            = "policy-validity-months"
+	FactKeyVaultAutoRenew           = "auto-renew"
+	FactKeyVaultEmail               = "email-contacts"
+	FactKeyVaultNoActions           = "no-lifetime-actions"
+	FactDurationSource              = "duration-source"
 )
 
 // Risk kinds. They are stable finding kinds and each has a diagnostic page.
@@ -393,6 +397,17 @@ func Classify(in Input) Classification {
 		mode = ModeManual
 	}
 
+	// A regular history of CT issuances is enough to call a public certificate
+	// automatic, superseding ADR 0006 decision 5 under the guardrails of ADR
+	// 0011. It only applies when nothing else classified the certificate and no
+	// Key Vault policy exists for it.
+	if mode == ModeUnknown && len(keyVaultPolicies(in)) == 0 {
+		if inferred := inferAutomaticFromCadence(in); inferred != nil {
+			mode = ModeAutomatic
+			evidence = append(evidence, inferred...)
+		}
+	}
+
 	// No managing controller was found. CT or TLS alone is never manual: it is
 	// unknown, with the fact that proves why.
 	if mode == ModeUnknown && len(keyVaultPolicies(in)) == 0 {
@@ -493,7 +508,9 @@ func healthOf(in Input, manager *Manager, hazardousIssuer, keyVaultAutomatic boo
 }
 
 // cadence returns the Certificate Transparency cadence evidence for the
-// certificate's name set. It is evidence only, never a classification. Records
+// certificate's name set. It is evidence only here; a strong enough cadence can
+// additionally classify the certificate as automatic through
+// inferAutomaticFromCadence (ADR 0011). Records
 // are first deduplicated by stable issuance identity, so a precertificate and
 // its final certificate, or the duplicate records that overlapping domain
 // queries return, count once. The remaining issuances that follow one another
@@ -560,6 +577,97 @@ func collapseNearbyIssuances(instants []time.Time) []time.Time {
 		kept = append(kept, instant)
 	}
 	return kept
+}
+
+// inferAutomaticFromCadence reports the CT evidence that classifies a public
+// certificate as automatic from its own renewal history, and nil when the
+// history is not strong enough. It is only used when no other branch found a
+// mechanism. The conditions are strict and explainable: the issuances must have
+// exactly the certificate's name set, at least four must fall in the 365-day
+// window (three intervals), every interval must renew before expiry (at most
+// 85% of the issued lifetime), the intervals must be regular (the largest at
+// most 1.5 times the smallest), and the history must still be current: the most
+// recent issuance is at most 85% of the lifetime before the evaluation instant,
+// so a history that stopped does not classify. Repetition is the evidence;
+// there is no issuer allowlist, so a CA below a reseller (for example
+// Cloudflare through SSL.com) is not excluded. CT never infers manual. See
+// ADR 0011.
+func inferAutomaticFromCadence(in Input) []Evidence {
+	lifetime := in.NotAfter.Sub(in.NotBefore)
+	if lifetime <= 0 {
+		return nil
+	}
+	names := map[string]bool{}
+	for _, name := range in.Names {
+		names[normalizeName(name)] = true
+	}
+	seen := map[string]bool{}
+	instants := []time.Time{}
+	cutoff := in.Now.Add(-365 * 24 * time.Hour)
+	for _, issuance := range in.CT {
+		if issuance.NotBefore.IsZero() || issuance.NotBefore.After(in.Now) || issuance.NotBefore.Before(cutoff) ||
+			!sameNameSet(issuance.Names, names) {
+			continue
+		}
+		identity := issuanceIdentity(issuance)
+		if seen[identity] {
+			continue
+		}
+		seen[identity] = true
+		instants = append(instants, issuance.NotBefore)
+	}
+	instants = collapseNearbyIssuances(instants)
+	if len(instants) < 4 {
+		return nil
+	}
+	renewBeforeExpiry := time.Duration(float64(lifetime) * 0.85)
+	minInterval, maxInterval := instants[1].Sub(instants[0]), instants[1].Sub(instants[0])
+	for index := 1; index < len(instants); index++ {
+		interval := instants[index].Sub(instants[index-1])
+		if interval > renewBeforeExpiry {
+			return nil
+		}
+		if interval < minInterval {
+			minInterval = interval
+		}
+		if interval > maxInterval {
+			maxInterval = interval
+		}
+	}
+	if float64(maxInterval) > 1.5*float64(minInterval) {
+		return nil
+	}
+	if in.Now.Sub(instants[len(instants)-1]) > renewBeforeExpiry {
+		return nil
+	}
+	median, ok := medianIntervalDays(instants)
+	if !ok || median <= 0 {
+		return nil
+	}
+	lifetimeDays := int(math.Round(lifetime.Hours() / 24))
+	return []Evidence{
+		{Source: SourceCT, Fact: FactCTCadenceIssuances, Value: strconv.Itoa(len(instants))},
+		{Source: SourceCT, Fact: FactCTCadenceMedianIntervalDays, Value: strconv.Itoa(median)},
+		{Source: SourceCT, Fact: FactCTCadenceLifetimeDays, Value: strconv.Itoa(lifetimeDays)},
+		{Source: SourceCT, Fact: FactCTCadenceInferred, Value: string(ModeAutomatic)},
+	}
+}
+
+// sameNameSet reports whether the issuance's normalized name set is exactly the
+// certificate's set: no missing name and no extra name.
+func sameNameSet(names []string, set map[string]bool) bool {
+	if len(set) == 0 {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, name := range names {
+		normalized := normalizeName(name)
+		if !set[normalized] {
+			return false
+		}
+		seen[normalized] = true
+	}
+	return len(seen) == len(set)
 }
 
 // configRisks returns the findings that come from the certificate's own

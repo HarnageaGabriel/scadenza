@@ -1,6 +1,7 @@
 package renewal
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -253,8 +254,9 @@ func TestClassifyConfigRisks(t *testing.T) {
 	}
 }
 
-// TestClassifyCadenceEvidence pins ADR 0006 decision 5: the CT cadence is
-// evidence, never the classification.
+// TestClassifyCadenceEvidence pins that the cadence facts stay evidence when
+// the history does not meet the ADR 0011 inference guardrails: these issuances
+// intersect the name set but none matches it exactly, so the mode is unknown.
 func TestClassifyCadenceEvidence(t *testing.T) {
 	in := inputAt("2026-01-01T00:00:00Z", "2026-04-01T00:00:00Z", "2026-02-01T00:00:00Z")
 	in.HasCT = true
@@ -267,13 +269,149 @@ func TestClassifyCadenceEvidence(t *testing.T) {
 	}
 	got := Classify(in)
 	if got.Mode != ModeUnknown {
-		t.Fatalf("mode = %s, want unknown; cadence is never a classification", got.Mode)
+		t.Fatalf("mode = %s, want unknown; this cadence does not meet the ADR 0011 guardrails", got.Mode)
 	}
 	if !hasEvidence(got, SourceCT, FactCTIssuances365d, "3") {
 		t.Fatalf("missing ct-issuances-365d=3: %v", got.Evidence)
 	}
 	if !hasEvidence(got, SourceCT, FactCTMedianIntervalDays, "50") {
 		t.Fatalf("missing ct-median-interval-days=50: %v", got.Evidence)
+	}
+}
+
+// cadenceHistory builds one issuance per offset, in days before now, each with
+// the certificate's exact name set and a distinct identity.
+func cadenceHistory(now time.Time, offsets []int) []Issuance {
+	issuances := make([]Issuance, 0, len(offsets))
+	for index, days := range offsets {
+		issuances = append(issuances, Issuance{
+			Names:       []string{"example.com"},
+			NotBefore:   now.Add(-time.Duration(days) * 24 * time.Hour),
+			Issuer:      "CN=Example CA",
+			Fingerprint: fmt.Sprintf("fp%d", index),
+		})
+	}
+	return issuances
+}
+
+// TestClassifyInfersAutomaticFromCadence pins ADR 0011: a regular, current
+// history of exact-name-set issuances classifies a certificate as automatic
+// when no other mechanism was found, and every guardrail keeps a weaker history
+// unknown. The base certificate lives 90 days, so 85% of its lifetime is 76.5
+// days and the regular history renews every 60 days.
+func TestClassifyInfersAutomaticFromCadence(t *testing.T) {
+	regular := []int{7, 67, 127, 187, 247, 307}
+	cases := []struct {
+		name         string
+		mutate       func(*Input)
+		wantMode     Mode
+		wantHealth   Health
+		wantInferred bool
+	}{
+		{
+			name:         "six regular recent issuances are automatic, health stays unknown",
+			mutate:       func(in *Input) { in.CT = cadenceHistory(in.Now, regular) },
+			wantMode:     ModeAutomatic,
+			wantHealth:   HealthUnknown,
+			wantInferred: true,
+		},
+		{
+			name: "two CAs issuing the same day each round count once per round",
+			mutate: func(in *Input) {
+				history := cadenceHistory(in.Now, regular)
+				in.CT = append([]Issuance(nil), history...)
+				for _, issuance := range history {
+					issuance.Issuer = "CN=Other CA"
+					issuance.Fingerprint += "b"
+					in.CT = append(in.CT, issuance)
+				}
+			},
+			wantMode:     ModeAutomatic,
+			wantHealth:   HealthUnknown,
+			wantInferred: true,
+		},
+		{
+			name:       "fewer than four issuances stay unknown",
+			mutate:     func(in *Input) { in.CT = cadenceHistory(in.Now, regular[:3]) },
+			wantMode:   ModeUnknown,
+			wantHealth: HealthUnknown,
+		},
+		{
+			name:       "an interval at expiry is not renewal before expiry",
+			mutate:     func(in *Input) { in.CT = cadenceHistory(in.Now, []int{1, 91, 181, 271}) },
+			wantMode:   ModeUnknown,
+			wantHealth: HealthUnknown,
+		},
+		{
+			name:       "irregular intervals stay unknown",
+			mutate:     func(in *Input) { in.CT = cadenceHistory(in.Now, []int{7, 67, 127, 157, 217, 277}) },
+			wantMode:   ModeUnknown,
+			wantHealth: HealthUnknown,
+		},
+		{
+			name:       "a history that stopped stays unknown",
+			mutate:     func(in *Input) { in.CT = cadenceHistory(in.Now, []int{80, 140, 200, 260, 320}) },
+			wantMode:   ModeUnknown,
+			wantHealth: HealthUnknown,
+		},
+		{
+			name: "mixed name sets stay unknown",
+			mutate: func(in *Input) {
+				in.CT = cadenceHistory(in.Now, regular)
+				for index := range in.CT {
+					if index%2 == 1 {
+						in.CT[index].Names = []string{"example.com", "www.example.com"}
+					}
+				}
+			},
+			wantMode:   ModeUnknown,
+			wantHealth: HealthUnknown,
+		},
+		{
+			name: "declared manual wins over the cadence",
+			mutate: func(in *Input) {
+				in.CT = cadenceHistory(in.Now, regular)
+				in.DeclaredMode = ModeManual
+			},
+			wantMode:   ModeManual,
+			wantHealth: HealthUnknown,
+		},
+		{
+			name: "cert-manager keeps its own evidence",
+			mutate: func(in *Input) {
+				in.CT = cadenceHistory(in.Now, regular)
+				in.Manager = &Manager{IssuerType: "acme"}
+			},
+			wantMode:   ModeAutomatic,
+			wantHealth: HealthConfigured,
+		},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			in := inputAt("2026-01-01T00:00:00Z", "2026-04-01T00:00:00Z", "2026-02-01T00:00:00Z")
+			in.HasCT = true
+			test.mutate(&in)
+			got := Classify(in)
+			if got.Mode != test.wantMode || got.Health != test.wantHealth {
+				t.Fatalf("mode/health = %s/%s, want %s/%s (evidence %v)", got.Mode, got.Health, test.wantMode, test.wantHealth, got.Evidence)
+			}
+			if test.wantInferred {
+				for _, want := range []struct{ fact, value string }{
+					{FactCTCadenceIssuances, "6"},
+					{FactCTCadenceMedianIntervalDays, "60"},
+					{FactCTCadenceLifetimeDays, "90"},
+					{FactCTCadenceInferred, "automatic"},
+				} {
+					if !hasEvidence(got, SourceCT, want.fact, want.value) {
+						t.Fatalf("missing %s=%s: %v", want.fact, want.value, got.Evidence)
+					}
+				}
+				return
+			}
+			if hasFact(got, SourceCT, FactCTCadenceInferred) {
+				t.Fatalf("unexpected ct-cadence-inferred: %v", got.Evidence)
+			}
+		})
 	}
 }
 

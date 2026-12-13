@@ -27,6 +27,7 @@ All notable changes are listed here. Format: Keep a Changelog.
 
 ### Details
 
+- Infer `automatic` renewal from a strong Certificate Transparency cadence (ADR 0011, superseding the ADR 0006 decision 5 clause that cadence is never a classification): when no other mechanism and no Key Vault policy classified the certificate, at least four collapsed issuances with exactly the certificate's name set in the fixed 365-day window, every interval at most 85% of the issued lifetime, the largest interval at most 1.5 times the smallest, and the most recent issuance at most 85% of the lifetime before the evaluation instant classify it `automatic` with the evidence facts `ct-cadence-issuances`, `ct-cadence-median-interval-days`, `ct-cadence-lifetime-days`, and `ct-cadence-inferred`; health stays `unknown`, CT never infers `manual`, there is no CA allowlist, and a stale history that stopped does not classify.
 - Pad table columns by terminal display width instead of rune count, so CJK, fullwidth, and emoji cells no longer shift the columns after them; ASCII table output is byte-identical.
 - Cap the TLS prober's kept chain at 16 certificates (`maxChainCertificates`) so a hostile server cannot force unbounded work or memory; the leaf is always kept, the kept certificates are verified as before (a chain that needs an intermediate beyond the 16th is reported untrusted), and the truncation is noted in `verify_error`.
 - Pin Go 1.26.11 in `go.mod`: Go 1.26.10 carries GO-2026-6859 in `net/http`, fixed in 1.26.11; 1.26.10 fixed GO-2026-6809 in `crypto/x509`.

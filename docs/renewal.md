@@ -48,13 +48,17 @@ scadenza can observe, so its health is `unknown`; the risk
   even when the `Certificate` resource was not read (for example a missing CRD).
   The annotation is available from `PartialObjectMetadata`; renewal reuses it
   without requiring `--kube-secrets` or reading Secret data.
+- A Certificate Transparency history that meets every guardrail of the
+  [cadence inference](#inferring-automatic-from-a-strong-cadence-adr-0011) is
+  `automatic` (ADR 0011), with health `unknown`.
 
 ### Unknown
 
 - A certificate seen only in Certificate Transparency or a live TLS handshake,
   or a `kubernetes.io/tls` Secret with no `cert-manager.io/certificate-name`
   annotation and no `Certificate` referencing it, is `unknown`, **not**
-  `manual`. The evidence carries the fact `no-managing-controller-found`.
+  `manual`, unless its CT history meets the cadence inference guardrails. The
+  evidence carries the fact `no-managing-controller-found`.
 
 ### Manual
 
@@ -85,7 +89,7 @@ The evaluation instant comes from `--now` (or the current time). A cert-manager
 before the instant, or when `status.notAfter` has passed. When the status
 carries no signal at all it is `configured`.
 
-## Certificate Transparency cadence is evidence, never a classification
+## Certificate Transparency cadence
 
 For each certificate's name set, scadenza computes from the Certificate
 Transparency records it already fetched:
@@ -94,8 +98,9 @@ Transparency records it already fetched:
 - `ct-median-interval-days` - the median interval in days between consecutive
   issuances (rounded to the nearest whole day), when there are at least two.
 
-These facts explain the observed cadence. They never decide `renewal.mode` or
-`renewal.health`.
+These facts explain the observed cadence. On their own they decide nothing; a
+history that meets every guardrail below additionally classifies the
+certificate as `automatic` (ADR 0011). They never decide `renewal.health`.
 
 The window is a fixed `365 * 24h` ending at the evaluation instant, so a leap
 year cannot stretch it to 366 days, and a record whose `notBefore` is after the
@@ -107,6 +112,37 @@ precertificate and the final certificate of one issuance count once and the
 duplicate records that overlapping domain queries return count once too; two
 issuances less than an hour apart are one renewal, because a certificate is not
 renewed twice within an hour.
+
+### Inferring automatic from a strong cadence (ADR 0011)
+
+When no other mechanism classified the certificate and no Key Vault policy
+exists for it, a regular and current renewal history is enough to call it
+`automatic`. Every guardrail must hold:
+
+- The issuances carry exactly the certificate's name set: no missing name and
+  no extra name.
+- At least four collapsed issuances fall in the fixed 365-day window (three
+  intervals).
+- Every interval is at most 85% of the issued lifetime: each renewal happened
+  before expiry.
+- The intervals are regular: the largest is at most 1.5 times the smallest.
+- The history is still current: the most recent issuance is at most 85% of the
+  lifetime before the evaluation instant, so a history that stopped does not
+  classify.
+
+The inference records four evidence facts with source `ct`:
+`ct-cadence-issuances`, `ct-cadence-median-interval-days`,
+`ct-cadence-lifetime-days`, and `ct-cadence-inferred=automatic`.
+
+There is no CA allowlist: repetition itself is the evidence, so a CA below a
+reseller (for example Cloudflare through SSL.com) is not excluded. CT never
+infers `manual`, and the inference never upgrades `renewal.health`: without an
+operational signal it stays `unknown`. A declared `manual`, a cert-manager
+`Certificate`, an annotated Secret, or a Key Vault policy keeps precedence, and
+a history that fails any guardrail stays `unknown` with
+`no-managing-controller-found`. This supersedes the clause of ADR 0006
+decision 5 that cadence is never a classification; see
+[ADR 0011](adr/0011-ct-inferred-renewal-mode.md).
 
 ## Risks: configurations that break under shorter lifetimes
 
