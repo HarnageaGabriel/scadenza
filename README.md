@@ -68,6 +68,10 @@ See [how scadenza compares](docs/comparison.md) with other kinds of tools.
 
 No configuration and no account needed:
 
+<img src="docs/assets/demo.gif" alt="Animated terminal: scadenza ct go.dev lists go.dev certificates from Certificate Transparency with lifetimes and issuers, then scadenza scan --domain go.dev summarizes renewal classification and source coverage">
+
+Rendered from output captured on 2026-12-13 by `tools/branding/demo.py`.
+
 ```sh
 go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@latest
 scadenza scan --domain github.com

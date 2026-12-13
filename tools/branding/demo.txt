@@ -1,0 +1,13 @@
+$ scadenza ct go.dev | head -8
+NOT BEFORE  NOT AFTER   DAYS  100D  FINGERPRINT SHA256  SERIAL  REVOKED  ISSUER                       NAMES                        SOURCE
+2026-12-09  2027-01-24  45    ok    7daae573fd22…               false    WR3 (Google Trust Services)  go.dev                       certspotter
+2026-12-08  2027-03-08  90    ok    e963488d5990…               false    WR3 (Google Trust Services)  telemetry-worker.go.dev      certspotter
+2026-12-07  2027-03-07  90    ok    f2a3047696fa…               false    WR3 (Google Trust Services)  telemetry.go.dev             certspotter
+2026-12-07  2027-01-21  45    ok    85971b7b9206…               false    WR3 (Google Trust Services)  dev-worker.go.dev            certspotter
+2026-12-07  2027-01-21  45    ok    5f33014a8fc1…               false    WR3 (Google Trust Services)  dev-worker.go.dev            certspotter
+2026-12-07  2027-01-21  45    ok    c4470b75ec12…               false    WR3 (Google Trust Services)  dev-worker.go.dev            certspotter
+2026-12-04  2027-01-18  45    ok    f064013a7c7f…               false    WR3 (Google Trust Services)  blog.go.dev                  certspotter
+
+$ scadenza scan --domain go.dev | tail -2
+RENEWAL certificates=57 automatic=29 manual=0 unknown=28
+COVERAGE requested=20 probed=20 failed=0 not_checked=0 ratio=100.00% sources=azure-keyvault:not_requested,certspotter:ok,crtsh:not_requested,kube:not_requested,tls:ok
