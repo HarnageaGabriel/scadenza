@@ -430,18 +430,57 @@ func TestScanTableASCIIOutputUnchanged(t *testing.T) {
 	}
 	const want = `FINGERPRINT SHA256  SERIAL  DAYS  100D  MODE  HEALTH  PUBLIC  OBSERVATIONS  ISSUER  NAMES  OWNERS
 GROUP owner: (unowned)
-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb    0  ok  unknown  unknown  yes  -    www.example.com  -
+bbbbbbbbbbbb…    0  ok  unknown  unknown  yes  -    www.example.com  -
 GROUP owner: team-web
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  1b  0  ok  automatic  degraded  yes  tls  CN=Example CA  api.example.com  team-web (label)
+aaaaaaaaaaaa…  1b  0  ok  automatic  degraded  yes  tls  Example CA  api.example.com  team-web (label)
 FINDINGS
-KIND     FINGERPRINT                                                       NAMES            DETAIL
-ct_only  bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb  www.example.com  no live observation
+KIND     FINGERPRINT    NAMES            DETAIL
+ct_only  bbbbbbbbbbbb…  www.example.com  no live observation
 RISKS
-KIND              FINGERPRINT                                                       NAMES            EFFECTIVE  DETAIL
-renewal-degraded  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  api.example.com  -          Ready=False
+KIND              FINGERPRINT    NAMES            EFFECTIVE  DETAIL
+renewal-degraded  aaaaaaaaaaaa…  api.example.com  -          Ready=False
 COVERAGE requested=2 probed=1 failed=0 not_checked=0 ratio=50.00% sources=tls:ok
 `
 	if output.String() != want {
 		t.Fatalf("ASCII table output changed:\ngot  %q\nwant %q", output.String(), want)
+	}
+}
+
+func TestScanTableAbbreviatesIdentifiers(t *testing.T) {
+	yes := true
+	fingerprint := strings.Repeat("a", 64)
+	serial := strings.Repeat("f", 40)
+	issuer := "CN=Example CA, O=Org, C=US"
+	document := ScanDocument{
+		Certificates: []inventory.Certificate{{
+			Fingerprint: fingerprint, Serial: serial, Names: []string{"api.example.com"}, Issuer: issuer,
+			Verdict100D: "ok", Public: &yes, Observations: []inventory.Observation{{Source: inventory.SourceTLS}},
+		}},
+		Findings: []inventory.Finding{{Kind: inventory.KindCTOnly, Fingerprint: fingerprint, Names: []string{"api.example.com"}, Detail: "ct only"}},
+	}
+	var table bytes.Buffer
+	if err := Scan(&table, "table", document); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{fingerprint[:12] + "…", serial[:12] + "…", "Example CA"} {
+		if !strings.Contains(table.String(), want) {
+			t.Errorf("table missing %q:\n%s", want, table.String())
+		}
+	}
+	for _, absent := range []string{fingerprint, serial, "O=Org"} {
+		if strings.Contains(table.String(), absent) {
+			t.Errorf("table carries the full value %q:\n%s", absent, table.String())
+		}
+	}
+	for _, format := range []string{"json", "csv"} {
+		var output bytes.Buffer
+		if err := Scan(&output, format, document); err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{fingerprint, serial, issuer} {
+			if !strings.Contains(output.String(), want) {
+				t.Errorf("%s missing the full value %q", format, want)
+			}
+		}
 	}
 }

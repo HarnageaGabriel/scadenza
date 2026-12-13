@@ -148,14 +148,14 @@ func writeScanTable(writer io.Writer, document ScanDocument, groupBy string) err
 		certificate := row.certificate
 		if _, err := fmt.Fprintf(certificates, "%s\t%s\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 			sanitizeCell(displayFingerprint(certificate.Fingerprint)),
-			sanitizeCell(certificate.Serial),
+			sanitizeCell(capRunes(certificate.Serial, abbrevColumns)),
 			certificate.LifetimeDays,
 			sanitizeCell(certificate.Verdict100D),
 			sanitizeCell(string(certificate.Renewal.Mode)),
 			sanitizeCell(string(certificate.Renewal.Health)),
 			publicText(certificate.Public),
 			sanitizeCell(displayObservations(certificate.Observations)),
-			sanitizeCell(certificate.Issuer),
+			sanitizeCell(displayIssuer(certificate.Issuer)),
 			sanitizeCell(displayNames(certificate.Names)),
 			sanitizeCell(displayOwners(certificate.Owners)),
 		); err != nil {
@@ -304,9 +304,26 @@ func writeCoverageLine(writer io.Writer, coverage inventory.Coverage) error {
 	return err
 }
 
+// abbrevColumns caps an abbreviated identifier at 12 characters plus the
+// ellipsis, so the table fits a normal terminal. JSON and CSV keep the full
+// values.
+const abbrevColumns = 13
+
 func displayFingerprint(value string) string {
 	if value == "" {
 		return "-"
+	}
+	return capRunes(value, abbrevColumns)
+}
+
+// displayIssuer shows the issuer's common name instead of the full
+// distinguished name. A value without a CN keeps its full text.
+func displayIssuer(value string) string {
+	for _, field := range strings.FieldsFunc(value, func(r rune) bool { return r == ',' || r == '/' || r == ';' }) {
+		field = strings.TrimSpace(field)
+		if len(field) > 3 && strings.EqualFold(field[:3], "CN=") {
+			return field[3:]
+		}
 	}
 	return value
 }
