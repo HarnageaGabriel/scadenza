@@ -133,10 +133,10 @@ func writeTable(writer io.Writer, certificates []ct.Certificate) error {
 			certificate.NotAfter.Format("2006-01-02"),
 			certificate.LifetimeDays,
 			sanitizeCell(certificate.Verdict100D),
-			sanitizeCell(certificate.Fingerprint),
-			sanitizeCell(certificate.Serial),
+			sanitizeCell(displayFingerprint(certificate.Fingerprint)),
+			sanitizeCell(capRunes(certificate.Serial, abbrevColumns)),
 			sanitizeCell(revoked),
-			sanitizeCell(certificate.Issuer),
+			sanitizeCell(displayIssuer(certificate.Issuer)),
 			sanitizeCell(displayNames(certificate.SubjectNames)),
 			sanitizeCell(certificate.Source),
 		); err != nil {
