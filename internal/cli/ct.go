@@ -127,6 +127,7 @@ func newCTCommand(stdout, stderr io.Writer, dependencies ctDependencies, state *
 			var used []string
 			diagnostics := []diag.Diagnostic{}
 			deadlineHit := false
+			rateLimitHinted := false
 			for index, source := range chosen {
 				certificates, err = source.Search(ctx, ct.Query{Domain: domain, IncludeSubdomains: includeSubdomains, Limit: maximum + 1, Now: dependencies.clock.Now(), IncludeExpired: expired})
 				if interrupted(ctx) {
@@ -147,6 +148,7 @@ func newCTCommand(stdout, stderr io.Writer, dependencies ctDependencies, state *
 				diagnostic, _ := diag.Lookup(code)
 				diagnostics = append(diagnostics, diagnostic)
 				emitDiagnostic(stderr, code, source.Name())
+				emitCertSpotterRateLimitHint(stderr, code, source.Name(), &rateLimitHinted)
 				if index < len(chosen)-1 {
 					fallback, _ := diag.Lookup("SCD-0007")
 					diagnostics = append(diagnostics, fallback)
@@ -224,6 +226,20 @@ func emitDiagnosticSeverity(writer io.Writer, code, detail string, severity diag
 	// carrying a line break, a terminal escape, or a forged log line of its
 	// own.
 	_, _ = fmt.Fprintf(writer, "%s [%s] %s%s\n", item.Code, item.Severity, item.Summary, suffix)
+}
+
+// emitCertSpotterRateLimitHint prints the once-per-run stderr hint for a Cert
+// Spotter rate limit. The key value itself is never printed.
+func emitCertSpotterRateLimitHint(writer io.Writer, code, source string, hinted *bool) {
+	if *hinted || code != "SCD-0003" || source != "certspotter" {
+		return
+	}
+	*hinted = true
+	hint := "hint: a fallback Certificate Transparency source can be less complete, so renewal mode may show as unknown"
+	if os.Getenv("SCADENZA_CERTSPOTTER_KEY") == "" {
+		hint = "hint: set SCADENZA_CERTSPOTTER_KEY or retry later; a fallback Certificate Transparency source can be less complete, so renewal mode may show as unknown"
+	}
+	_, _ = fmt.Fprintln(writer, hint)
 }
 
 func exitCode(err error) int {

@@ -224,6 +224,7 @@ func newScanCommand(stdout, stderr io.Writer, dependencies ctDependencies, state
 			}
 			now := evaluationClock.Now()
 			diagnostics := &diagnosticSet{items: []diag.Diagnostic{}}
+			rateLimitHinted := false
 			unprobed := map[string]string{}
 			// deadlineHit records that the run reached its maximum duration
 			// before it finished, so the deadline is reported exactly once.
@@ -351,6 +352,7 @@ func newScanCommand(stdout, stderr io.Writer, dependencies ctDependencies, state
 						} else {
 							diagnostics.add(code, name)
 							emitDiagnostic(stderr, code, name)
+							emitCertSpotterRateLimitHint(stderr, code, name, &rateLimitHinted)
 						}
 						failed = append(failed, name)
 					}
