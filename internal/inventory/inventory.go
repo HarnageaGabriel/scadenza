@@ -444,6 +444,12 @@ func finishCorrelation(accumulated map[string]*accumulator, order []string, in I
 	findings := make([]Finding, 0, len(order))
 	for _, key := range order {
 		entry := accumulated[key]
+		// An expired certificate known only from CT is issuance history, not
+		// inventory: it stays in renewal.Input.CT but is never listed.
+		if entry.hasCT && !entry.hasLive && !entry.hasKube && !entry.hasAzure &&
+			!entry.certificate.NotAfter.IsZero() && entry.certificate.NotAfter.Before(now) {
+			continue
+		}
 		certificate := entry.certificate
 		certificate.Names = sortedKeys(entry.names)
 		certificate.LifetimeDays, certificate.Verdict100D = lifetime(certificate.NotBefore, certificate.NotAfter)
