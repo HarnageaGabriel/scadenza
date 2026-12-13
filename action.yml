@@ -31,7 +31,9 @@ inputs:
     required: false
     default: ""
   output:
-    description: File path for the JSON report; written even when the scan fails.
+    description: >-
+      File path for the JSON report; written when the scan fails on findings or
+      coverage, but not when the run stops on invalid inputs or configuration.
     required: false
     default: scadenza.json
 runs:
@@ -92,7 +94,7 @@ runs:
           {
             echo "## scadenza scan"
             echo
-            echo "Exit code: $status. Report: \`$INPUT_OUTPUT\`."
+            echo "Exit code: $status."
             echo
             echo "### Findings"
             echo
@@ -101,6 +103,6 @@ runs:
             echo "### Renewal modes"
             echo
             jq -r '[.certificates[]?.renewal.mode // "unknown"] | group_by(.) | map("- `\(.[0])`: \(length)") | .[]' "$INPUT_OUTPUT"
-          } >> "$GITHUB_STEP_SUMMARY"
+          } >> "$GITHUB_STEP_SUMMARY" || echo "::warning::failed to write the step summary" >&2
         fi
         exit "$status"

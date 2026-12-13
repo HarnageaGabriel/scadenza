@@ -87,8 +87,9 @@ evidence the action cannot fail on hand-renewed certificates; the mode stays
 
 ## Report, summary, and exit codes
 
-- The JSON report (`scadenza.scan/v1`) is written to `output` even when the
-  scan fails; the `if: always()` artifact step above preserves it.
+- The JSON report (`scadenza.scan/v1`) is written to `output` when the scan
+  fails on findings or coverage, but not when the run stops on invalid inputs
+  or configuration; the `if: always()` artifact step above preserves it.
 - The step exits with scadenza's exit code; only 0 is a pass.
 - A findings and renewal-mode summary is appended to the job's step summary
   when `jq` is available (preinstalled on GitHub-hosted Ubuntu runners).
