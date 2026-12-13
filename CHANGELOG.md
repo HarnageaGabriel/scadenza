@@ -15,6 +15,11 @@ All notable changes are listed here. Format: Keep a Changelog.
 - **Renewal classification.** Every certificate reports a mode (automatic,
   manual, unknown), health, the evidence behind it, the risks that break under
   shorter lifetimes, and the manual workload per owner at 200, 100, and 47 days.
+  A strong CT issuance cadence infers `automatic` when no other mechanism
+  classified the certificate (ADR 0011).
+- **Readable scans.** A one-line `RENEWAL` summary closes the `scan` table,
+  identifier columns are abbreviated for normal terminals (JSON and CSV keep
+  full values), and expired CT-only certificates are no longer listed.
 - **Reliable results.** A `coverage` section, `--strict`, `--min-coverage`, and
   `--fail-on` keep an incomplete scan from looking clean; a dated CA/Browser
   Forum policy table and `--now` make results reproducible.
@@ -23,7 +28,9 @@ All notable changes are listed here. Format: Keep a Changelog.
   credentials or raw API errors.
 - **Distribution.** Linux, macOS (darwin), and Windows archives for amd64 and
   arm64, with checksums, a keyless cosign signature, an SBOM per archive, build
-  provenance, and draft releases.
+  provenance, and draft releases; a Scoop manifest release asset installs on
+  Windows with no bucket, and a composite GitHub Action (`action.yml`) builds
+  scadenza and runs scheduled scans on Linux runners.
 
 ### Details
 
