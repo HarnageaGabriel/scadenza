@@ -27,6 +27,7 @@ All notable changes are listed here. Format: Keep a Changelog.
 
 ### Details
 
+- Ship a Scoop manifest as a release asset: GoReleaser writes `scadenza.json` with `skip_upload` and attaches it to the release, so Windows users run `scoop install https://github.com/HarnageaGabriel/scadenza/releases/latest/download/scadenza.json` with no bucket repository or token.
 - Pad table columns by terminal display width instead of rune count, so CJK, fullwidth, and emoji cells no longer shift the columns after them; ASCII table output is byte-identical.
 - Cap the TLS prober's kept chain at 16 certificates (`maxChainCertificates`) so a hostile server cannot force unbounded work or memory; the leaf is always kept, the kept certificates are verified as before (a chain that needs an intermediate beyond the 16th is reported untrusted), and the truncation is noted in `verify_error`.
 - Pin Go 1.26.11 in `go.mod`: Go 1.26.10 carries GO-2026-6859 in `net/http`, fixed in 1.26.11; 1.26.10 fixed GO-2026-6809 in `crypto/x509`.
