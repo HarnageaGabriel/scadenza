@@ -58,6 +58,8 @@ expiry dates are the easy part, and what separates it is the evidence of
 **who renews each certificate and whether that renewal is automatic**.
 scadenza is free software under Apache-2.0 and will stay free.
 
+See [how scadenza compares](docs/comparison.md) with other kinds of tools.
+
 > [!WARNING]
 > scadenza is **pre-alpha**. There is no tagged release yet, and the JSON
 > schema may still change before 0.1.0.
