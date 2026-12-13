@@ -24,7 +24,7 @@ An open-source CLI that finds every certificate, where it lives and who renews i
 </p>
 
 <p align="center">
-  <a href="#try-it-now">Try it now</a> ·
+  <a href="#try-it-in-60-seconds">Try it in 60 seconds</a> ·
   <a href="#why-now">Why now</a> ·
   <a href="#design-goals">Design goals</a> ·
   <a href="#status">Status</a> ·
@@ -64,30 +64,45 @@ See [how scadenza compares](docs/comparison.md) with other kinds of tools.
 > scadenza is **pre-alpha**. There is no tagged release yet, and the JSON
 > schema may still change before 0.1.0.
 
-## Try it now
+## Try it in 60 seconds
 
-List the certificates issued for a domain, from Certificate Transparency logs.
 No configuration and no account needed:
 
 ```sh
 go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@latest
-scadenza ct example.com
+scadenza scan --domain github.com
 ```
+
+Other ways to install are in [Getting started](#getting-started).
+
+Captured on 2026-12-13 from `main`. The output is trimmed to four columns;
+the full table also shows fingerprint, serial, health, public, observations,
+issuer and owners:
 
 ```text
-NOT BEFORE  NOT AFTER   DAYS  100D  FINGERPRINT SHA256  ISSUER                                          NAMES
-2026-09-26  2026-12-25  90    ok    85ca6ab068e9…       Cloudflare TLS Issuing ECC CA 3 (SSL.com)       *.example.com, example.com
-2026-09-26  2026-12-25  90    ok    8355fddfbed7…       Cloudflare TLS Issuing RSA CA 3 (SSL.com)       *.example.com, example.com
-2026-09-24  2026-12-21  88    ok    56a7acf53c6f…       Sectigo Public Server Authentication CA DV E36  *.example.com, example.com
+DAYS  100D     MODE       NAMES
+89    ok       automatic  garage.github.com, gist.github.com, github.com +1 more
+89    ok       automatic  classroom.github.com
+89    ok       automatic  *.pkg.github.com, pkg.github.com
+89    ok       unknown    github.com, www.github.com
+89    ok       unknown    benchmarks.github.com
+183   exceeds  unknown    dev.gtm.github.com
+197   exceeds  unknown    gsnlink.github.com
+
+COVERAGE requested=42 probed=37 failed=5 not_checked=27 ratio=88.10% sources=azure-keyvault:not_requested,certspotter:ok,crtsh:not_requested,kube:not_requested,tls:partial
 ```
 
-Output abbreviated. `DAYS` is the certificate lifetime and `100D` says whether
-it already fits the 100-day limit. Add `--format json` or `--format csv` for
-machines. Then compare what was issued with what is actually served:
+That run found 76 certificates: 48 automatic and 28 unknown. Results change
+over time. `DAYS` is the issued lifetime of the certificate, and `exceeds`
+means longer than 100 days. `automatic` from CT alone is an inference from
+the issuance history ([renewal classification](docs/renewal.md)); `unknown`
+means there is no evidence, never a guess. Exit code 3 means a failing
+finding is present: at least one finding of a kind selected by `--fail-on`
+([exit codes](docs/exit-codes.md)). The public Certificate Transparency APIs
+are rate limited.
 
-```sh
-scadenza scan --domain example.com
-```
+`scadenza ct github.com` lists only what was issued, from Certificate
+Transparency logs. Add `--format json` or `--format csv` for machines.
 
 ## Why now
 
