@@ -34,6 +34,8 @@ All notable changes are listed here. Format: Keep a Changelog.
 
 ### Details
 
+- Show one `not_checked` row per reason in the `scan` table, with the number of certificates affected; JSON and CSV still list each one.
+- Print a hint on a Cert Spotter rate limit: set `SCADENZA_CERTSPOTTER_KEY` or retry later, and the fallback source can be less complete.
 - Add a composite GitHub Action (`action.yml`, Linux runners) that builds scadenza from its own checkout and runs a scheduled scan: newline-list `domains`/`hosts` inputs, an optional `config` file whose `renewal:` declarations are the manual-renewal evidence, `fail-on` defaulting to the CLI default plus `manual-renewal-after-limit`, optional `min-coverage`, and a JSON report written even when the scan fails; inputs reach the scan only through environment variables, never shell interpolation, and the e2e workflow exercises the action against a local TLS server.
 - End the `scan` table with a one-line `RENEWAL certificates=N automatic=A manual=M unknown=U` summary immediately before the coverage line, in every grouping mode, counting each certificate once, so a first-time user sees the renewal result without reading every row; JSON and CSV are unchanged.
 - Drop expired certificates known only from Certificate Transparency from `scan` results: they are no longer listed and raise no findings (crt.sh returns long-expired records that Cert Spotter hides), while certificates observed live, in Kubernetes, or in Key Vault are still listed when expired; the dropped records remain issuance history for the CT cadence inference, so a current certificate renewed regularly still classifies `automatic`.

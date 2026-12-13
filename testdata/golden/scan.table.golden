@@ -8,7 +8,7 @@ KIND          FINGERPRINT    NAMES                         DETAIL
 exceeds-100d  bbbbbbbbbbbb…  api.example.com               validity exceeds 100 days; renewal must fit the 100-day limit
 live_only     dddddddddddd…  example.com                   presented by a probed host but absent from Certificate Transparency results; private_or_untrusted
 matched       aaaaaaaaaaaa…  example.com, www.example.com  presented by a probed host and issued in Certificate Transparency
-not_checked   bbbbbbbbbbbb…  api.example.com               not verified as absent: api.example.com (probe-error:refused)
-not_checked   cccccccccccc…  *.example.com                 not verified as absent: *.example.com (wildcard)
+not_checked   -              -                             1 certificate(s): probe-error:refused; full list: --format json or --format csv
+not_checked   -              -                             1 certificate(s): wildcard; full list: --format json or --format csv
 RENEWAL certificates=4 automatic=0 manual=0 unknown=4
 COVERAGE requested=3 probed=2 failed=1 not_checked=3 ratio=66.67% sources=azure-keyvault:not_requested,certspotter:ok,crtsh:not_requested,kube:not_requested,tls:partial
