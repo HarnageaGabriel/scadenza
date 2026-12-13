@@ -70,4 +70,18 @@ The exact file names, the certificate identity and the bundle format were
 confirmed against a real release run on 2026-10-20, which used a test tag.
 Re-check them against each draft release before you publish it.
 
+## Windows (Scoop)
+
+Scoop installs a release without a bucket repository, because the manifest ships
+as a release asset:
+
+```powershell
+scoop install https://github.com/HarnageaGabriel/scadenza/releases/download/v0.1.0/scadenza.json
+```
+
+For the newest published release use
+`https://github.com/HarnageaGabriel/scadenza/releases/latest/download/scadenza.json`.
+The manifest is not listed in `checksums.txt`; it pins the SHA-256 of the zip it
+installs.
+
 Never run a binary whose signature or checksum does not verify.

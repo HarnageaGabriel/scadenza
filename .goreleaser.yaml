@@ -40,6 +40,15 @@ signs:
     args: [sign-blob, "${artifact}", --bundle, "${signature}", --yes]
     signature: "${artifact}.bundle"
 
+scoops:
+  - name: scadenza
+    # Keep the generated manifest in dist and attach it to the release instead
+    # of pushing to a bucket repository.
+    skip_upload: true
+    homepage: https://github.com/HarnageaGabriel/scadenza
+    description: "Find every public TLS certificate, where it lives and who renews it"
+    license: Apache-2.0
+
 changelog:
   use: github
   sort: asc
@@ -55,6 +64,9 @@ changelog:
 
 release:
   draft: true
+  # Attach the generated manifest to the release.
+  extra_files:
+    - glob: ./dist/scoop/scadenza.json
 
 # TODO: Enable after HarnageaGabriel/homebrew-tap and a release token secret exist.
 # brews:
