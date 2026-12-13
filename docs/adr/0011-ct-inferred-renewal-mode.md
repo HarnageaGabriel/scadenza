@@ -28,6 +28,11 @@ holds:
    lifetime before the evaluation instant, so a history that stopped does not
    classify.
 
+For this inference, issuances of the same name set less than 24 hours apart
+collapse into one round: different CAs can issue for the same names hours apart
+within a single renewal. The cadence evidence (`ct-issuances-365d`,
+`ct-median-interval-days`) keeps its one-hour collapse.
+
 CT sources such as Cert Spotter return only unexpired certificates, so a
 90-day certificate renewed every ~60 days shows only two issuances and the
 four-issuance rule never fires for it. Therefore, when the issued lifetime is

@@ -537,7 +537,7 @@ func cadence(in Input) []Evidence {
 		seen[identity] = true
 		instants = append(instants, issuance.NotBefore)
 	}
-	instants = collapseNearbyIssuances(instants)
+	instants = collapseNearbyIssuances(instants, minimumIssuanceGap)
 	if len(instants) == 0 {
 		return nil
 	}
@@ -561,17 +561,22 @@ func cadence(in Input) []Evidence {
 // separate renewals: a certificate is not renewed twice within an hour.
 const minimumIssuanceGap = time.Hour
 
+// inferredIssuanceGap is the collapse window for the automatic inference:
+// different CAs can issue for the same name set hours apart within one renewal
+// round, so a day is one round there.
+const inferredIssuanceGap = 24 * time.Hour
+
 // collapseNearbyIssuances returns the issuance instants that are far enough
 // apart to be separate renewals, oldest first. An issuance that follows the
-// previous kept one by less than an hour is collapsed into the earlier one: it
-// is the same renewal described by another record, and counting it twice would
+// previous kept one by less than gap is collapsed into the earlier one: it is
+// the same renewal described by another record, and counting it twice would
 // report a median interval of zero days.
-func collapseNearbyIssuances(instants []time.Time) []time.Time {
+func collapseNearbyIssuances(instants []time.Time, gap time.Duration) []time.Time {
 	sorted := append([]time.Time(nil), instants...)
 	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].Before(sorted[j]) })
 	kept := make([]time.Time, 0, len(sorted))
 	for _, instant := range sorted {
-		if len(kept) > 0 && instant.Sub(kept[len(kept)-1]) < minimumIssuanceGap {
+		if len(kept) > 0 && instant.Sub(kept[len(kept)-1]) < gap {
 			continue
 		}
 		kept = append(kept, instant)
@@ -583,8 +588,10 @@ func collapseNearbyIssuances(instants []time.Time) []time.Time {
 // certificate as automatic from its own renewal history, and nil when the
 // history is not strong enough. It is only used when no other branch found a
 // mechanism. The conditions are strict and explainable: the issuances must have
-// exactly the certificate's name set and fall in the 365-day window. With at
-// least four collapsed issuances (three intervals), every interval must renew
+// exactly the certificate's name set and fall in the 365-day window. Issuances
+// less than 24 hours apart collapse into one round, because different CAs can
+// issue for the same names hours apart within one renewal. With at least four
+// collapsed issuances (three intervals), every interval must renew
 // before expiry (at most 85% of the issued lifetime) and the intervals must be
 // regular (the largest at most 1.5 times the smallest). CT sources such as Cert
 // Spotter return only unexpired certificates, so a short-lived certificate
@@ -620,7 +627,7 @@ func inferAutomaticFromCadence(in Input) []Evidence {
 		seen[identity] = true
 		instants = append(instants, issuance.NotBefore)
 	}
-	instants = collapseNearbyIssuances(instants)
+	instants = collapseNearbyIssuances(instants, inferredIssuanceGap)
 	if len(instants) < 2 {
 		return nil
 	}

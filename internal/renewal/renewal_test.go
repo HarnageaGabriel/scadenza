@@ -335,6 +335,21 @@ func TestClassifyInfersAutomaticFromCadence(t *testing.T) {
 			wantIssuances: "6",
 		},
 		{
+			name: "issuances hours apart within a day count as one round",
+			mutate: func(in *Input) {
+				in.Now = at("2026-04-01T00:00:00Z")
+				in.CT = []Issuance{
+					{Names: []string{"example.com"}, NotBefore: at("2026-01-01T00:00:00Z"), Issuer: "CN=Example CA"},
+					{Names: []string{"example.com"}, NotBefore: at("2026-03-02T00:00:00Z"), Issuer: "CN=Example CA"},
+					{Names: []string{"example.com"}, NotBefore: at("2026-03-02T02:00:00Z"), Issuer: "CN=Other CA"},
+				}
+			},
+			wantMode:      ModeAutomatic,
+			wantHealth:    HealthUnknown,
+			wantInferred:  true,
+			wantIssuances: "2",
+		},
+		{
 			name:       "three issuances with an out-of-window interval stay unknown",
 			mutate:     func(in *Input) { in.CT = cadenceHistory(in.Now, []int{7, 77, 137}) },
 			wantMode:   ModeUnknown,

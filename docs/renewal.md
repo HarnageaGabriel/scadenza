@@ -135,6 +135,11 @@ exists for it, a regular and current renewal history is enough to call it
   lifetime before the evaluation instant, so a history that stopped does not
   classify.
 
+For the inference, issuances of the same name set less than 24 hours apart
+count as one round: different CAs can issue for the same names hours apart
+within a single renewal. The cadence evidence above keeps its one-hour
+collapse.
+
 The inference records four evidence facts with source `ct`:
 `ct-cadence-issuances`, `ct-cadence-median-interval-days`,
 `ct-cadence-lifetime-days`, and `ct-cadence-inferred=automatic`.
