@@ -418,6 +418,29 @@ func TestScanTableRisksAndGrouping(t *testing.T) {
 	}
 }
 
+func TestScanTableRenewalSummary(t *testing.T) {
+	document := ScanDocument{Certificates: []inventory.Certificate{
+		{Fingerprint: strings.Repeat("a", 64), Renewal: renewal.Classification{Mode: renewal.ModeAutomatic}},
+		{Fingerprint: strings.Repeat("b", 64), Renewal: renewal.Classification{Mode: renewal.ModeManual}},
+		{Fingerprint: strings.Repeat("c", 64), Renewal: renewal.Classification{Mode: renewal.ModeUnknown}},
+		{Fingerprint: strings.Repeat("d", 64)},
+	}}
+	const want = "RENEWAL certificates=4 automatic=1 manual=1 unknown=2\n"
+	for _, groupBy := range []string{GroupNone, GroupOwner, GroupNames} {
+		var output bytes.Buffer
+		if err := ScanGrouped(&output, "table", document, groupBy); err != nil {
+			t.Fatal(err)
+		}
+		rendered := output.String()
+		if !strings.Contains(rendered, want) {
+			t.Errorf("grouping %q missing renewal summary %q:\n%s", groupBy, want, rendered)
+		}
+		if !strings.Contains(rendered, want+"COVERAGE ") {
+			t.Errorf("grouping %q renewal summary not immediately before COVERAGE:\n%s", groupBy, rendered)
+		}
+	}
+}
+
 func TestScanTableASCIIOutputUnchanged(t *testing.T) {
 	yes := true
 	document := ScanDocument{Certificates: []inventory.Certificate{
@@ -439,6 +462,7 @@ ct_only  bbbbbbbbbbbb…  www.example.com  no live observation
 RISKS
 KIND              FINGERPRINT    NAMES            EFFECTIVE  DETAIL
 renewal-degraded  aaaaaaaaaaaa…  api.example.com  -          Ready=False
+RENEWAL certificates=2 automatic=1 manual=0 unknown=1
 COVERAGE requested=2 probed=1 failed=0 not_checked=0 ratio=50.00% sources=tls:ok
 `
 	if output.String() != want {

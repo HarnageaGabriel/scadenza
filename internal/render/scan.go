@@ -171,6 +171,9 @@ func writeScanTable(writer io.Writer, document ScanDocument, groupBy string) err
 	if err := writeRisks(writer, document.Certificates); err != nil {
 		return err
 	}
+	if err := writeRenewalLine(writer, document.Certificates); err != nil {
+		return err
+	}
 	return writeCoverageLine(writer, document.Coverage)
 }
 
@@ -287,6 +290,26 @@ func displayEffective(value string) string {
 		return "-"
 	}
 	return value
+}
+
+// writeRenewalLine prints a one-line renewal summary immediately before the
+// coverage line, so a first-time user sees the result without reading every
+// row. Each certificate in the document is counted once, in every grouping.
+func writeRenewalLine(writer io.Writer, certificates []inventory.Certificate) error {
+	var automatic, manual, unknown int
+	for _, certificate := range certificates {
+		switch certificate.Renewal.Mode {
+		case renewal.ModeAutomatic:
+			automatic++
+		case renewal.ModeManual:
+			manual++
+		default:
+			unknown++
+		}
+	}
+	_, err := fmt.Fprintf(writer, "RENEWAL certificates=%d automatic=%d manual=%d unknown=%d\n",
+		len(certificates), automatic, manual, unknown)
+	return err
 }
 
 // writeCoverageLine always prints a one-line coverage summary after the table,
