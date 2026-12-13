@@ -170,7 +170,7 @@ Design decisions are recorded as [ADRs](docs/adr/).
 
 ## Getting started
 
-Requires Go 1.26.11 or later until the first release ships binaries.
+Requires Go 1.26.12 or later until the first release ships binaries.
 
 ```sh
 go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@latest
