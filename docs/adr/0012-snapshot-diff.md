@@ -16,7 +16,11 @@ later part.
 
 1. **Input.** Two `scadenza.scan/v1` documents, decoded with the same exported
    types the scan contract uses, ignoring unknown fields. Another
-   `schema_version` is rejected with a clear error (exit 2 in the CLI).
+   `schema_version` is rejected with a clear error (exit 2 in the CLI). Missing
+   or null `certificates`, `findings`, or `coverage`, null array elements, a
+   certificate without `fingerprint_sha256`, and duplicate `fingerprint_sha256`
+   values in one document are likewise rejected instead of being read as an
+   empty inventory.
 2. **Certificates match by `fingerprint_sha256`.** `added` holds only new
    fingerprints, `removed` only old ones, and `changed` holds fingerprints
    present in both whose `renewal.mode`, `renewal.health`, `public`, `owners`,

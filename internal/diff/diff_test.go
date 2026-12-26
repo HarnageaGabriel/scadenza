@@ -62,6 +62,39 @@ func TestDecode(t *testing.T) {
 	}
 }
 
+func TestDecodeRejectsIncompleteDocuments(t *testing.T) {
+	cases := []struct {
+		name string
+		body string
+	}{
+		{"missing certificates", `{"schema_version":"scadenza.scan/v1","findings":[],"coverage":{}}`},
+		{"null certificates", `{"schema_version":"scadenza.scan/v1","certificates":null,"findings":[],"coverage":{}}`},
+		{"missing findings", `{"schema_version":"scadenza.scan/v1","certificates":[],"coverage":{}}`},
+		{"null findings", `{"schema_version":"scadenza.scan/v1","certificates":[],"findings":null,"coverage":{}}`},
+		{"missing coverage", `{"schema_version":"scadenza.scan/v1","certificates":[],"findings":[]}`},
+		{"null coverage", `{"schema_version":"scadenza.scan/v1","certificates":[],"findings":[],"coverage":null}`},
+		{"null certificate element", `{"schema_version":"scadenza.scan/v1","certificates":[null],"findings":[],"coverage":{}}`},
+		{"null finding element", `{"schema_version":"scadenza.scan/v1","certificates":[],"findings":[null],"coverage":{}}`},
+		{"null source element", `{"schema_version":"scadenza.scan/v1","certificates":[],"findings":[],"coverage":{"sources":[null]}}`},
+		{"certificate without fingerprint", `{"schema_version":"scadenza.scan/v1","certificates":[{}],"findings":[],"coverage":{}}`},
+		{"duplicate fingerprint", `{"schema_version":"scadenza.scan/v1","certificates":[{"fingerprint_sha256":"` + fingerprint('a') + `"},{"fingerprint_sha256":"` + fingerprint('a') + `"}],"findings":[],"coverage":{}}`},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			if _, err := Decode([]byte(test.body)); err == nil {
+				t.Fatal("incomplete document accepted")
+			}
+		})
+	}
+	document, err := Decode([]byte(`{"schema_version":"scadenza.scan/v1","generated_at":"2026-01-01T00:00:00Z","certificates":[],"findings":[],"coverage":{}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(document.Certificates) != 0 || len(document.Findings) != 0 {
+		t.Fatalf("minimal document = %+v", document)
+	}
+}
+
 func TestCompareCertificates(t *testing.T) {
 	oldTime := fixedNow.Add(-24 * time.Hour)
 	unchanged := scanCert('1', renewal.ModeAutomatic, renewal.HealthHealthy)

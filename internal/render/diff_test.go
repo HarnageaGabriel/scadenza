@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/HarnageaGabriel/scadenza/internal/diff"
+	"github.com/HarnageaGabriel/scadenza/internal/owner"
 )
 
 func sampleDiffResult() diff.Result {
@@ -83,6 +84,51 @@ func TestDiffTable(t *testing.T) {
 	}
 	if strings.Contains(output, "new.example.com\nADDED") {
 		t.Errorf("table cell carries a raw newline:\n%s", output)
+	}
+}
+
+func TestDiffTableSanitizesHostileCells(t *testing.T) {
+	const escape = "\x1b[31m"
+	result := diff.Result{
+		SchemaVersion: diff.SchemaVersion,
+		Summary:       diff.Summary{Added: 1, FindingsAdded: 1, Regressions: 1},
+		Added: []diff.Certificate{{
+			Fingerprint: strings.Repeat("a", 64),
+			Names:       []string{"evil.example.com\nADDED\t" + escape + "name"},
+			Owners:      []owner.Owner{{Value: "team\nweb" + escape, Source: owner.SourceLabel, Location: "cluster"}},
+			Renewal:     diff.RenewalSummary{Mode: "automatic", Health: "healthy"},
+		}},
+		FindingsAdded: []diff.Finding{{
+			Kind: "live_only", Fingerprint: strings.Repeat("a", 64), Names: []string{"evil.example.com"},
+			Detail: "detail" + escape + "\nFAKE finding",
+		}},
+		Regressions: []diff.Regression{{
+			Kind: diff.RegressionNewFinding, Fingerprint: strings.Repeat("a", 64), Names: []string{"evil.example.com"},
+			Detail: "regression" + escape + "\nFAKE regression",
+		}},
+	}
+	var buffer bytes.Buffer
+	if err := Diff(&buffer, "table", result); err != nil {
+		t.Fatal(err)
+	}
+	output := buffer.String()
+	if strings.Contains(output, escape) {
+		t.Errorf("table carries a raw escape: %q", output)
+	}
+	for _, want := range []string{
+		"evil.example.com ADDED [31mname",
+		"team web[31m (label)",
+		"detail[31m FAKE finding",
+		"regression[31m FAKE regression",
+	} {
+		if !strings.Contains(output, want) {
+			t.Errorf("table missing sanitized %q:\n%s", want, output)
+		}
+	}
+	for _, line := range strings.Split(output, "\n") {
+		if line == "FAKE finding" || line == "FAKE regression" {
+			t.Errorf("hostile newline forged a row: %q", line)
+		}
 	}
 }
 

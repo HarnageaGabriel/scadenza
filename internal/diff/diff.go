@@ -5,6 +5,7 @@
 package diff
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"sort"
@@ -47,7 +48,9 @@ type ScanDocument struct {
 }
 
 // Decode decodes one scadenza.scan/v1 document. Unknown fields are ignored and
-// another schema_version is rejected.
+// another schema_version is rejected. The required inventory arrays and coverage
+// must be present and non-null, array elements must not be null, every
+// certificate needs a fingerprint_sha256, and fingerprints must be unique.
 func Decode(data []byte) (ScanDocument, error) {
 	var document ScanDocument
 	if err := json.Unmarshal(data, &document); err != nil {
@@ -56,7 +59,71 @@ func Decode(data []byte) (ScanDocument, error) {
 	if document.SchemaVersion != scanSchemaVersion {
 		return ScanDocument{}, fmt.Errorf("unsupported schema_version %q: want %q", document.SchemaVersion, scanSchemaVersion)
 	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return ScanDocument{}, fmt.Errorf("decode scan document: %w", err)
+	}
+	if err := validateScanDocument(raw, document); err != nil {
+		return ScanDocument{}, err
+	}
 	return document, nil
+}
+
+func validateScanDocument(raw map[string]json.RawMessage, document ScanDocument) error {
+	for _, key := range []string{"certificates", "findings", "coverage"} {
+		value, ok := raw[key]
+		if !ok {
+			return fmt.Errorf("missing %s", key)
+		}
+		if isJSONNull(value) {
+			return fmt.Errorf("null %s", key)
+		}
+	}
+	if err := rejectNullElements(raw["certificates"], "certificates"); err != nil {
+		return err
+	}
+	if err := rejectNullElements(raw["findings"], "findings"); err != nil {
+		return err
+	}
+	var coverage struct {
+		Sources json.RawMessage `json:"sources"`
+	}
+	if err := json.Unmarshal(raw["coverage"], &coverage); err != nil {
+		return fmt.Errorf("decode coverage: %w", err)
+	}
+	if len(coverage.Sources) > 0 {
+		if err := rejectNullElements(coverage.Sources, "coverage sources"); err != nil {
+			return err
+		}
+	}
+	seen := map[string]bool{}
+	for _, certificate := range document.Certificates {
+		if certificate.Fingerprint == "" {
+			return fmt.Errorf("certificate missing fingerprint_sha256")
+		}
+		if seen[certificate.Fingerprint] {
+			return fmt.Errorf("duplicate fingerprint_sha256 %q", certificate.Fingerprint)
+		}
+		seen[certificate.Fingerprint] = true
+	}
+	return nil
+}
+
+func rejectNullElements(raw json.RawMessage, name string) error {
+	var elements []json.RawMessage
+	if err := json.Unmarshal(raw, &elements); err != nil {
+		return fmt.Errorf("decode %s: %w", name, err)
+	}
+	for index, element := range elements {
+		if isJSONNull(element) {
+			return fmt.Errorf("%s[%d] is null", name, index)
+		}
+	}
+	return nil
+}
+
+func isJSONNull(raw json.RawMessage) bool {
+	return bytes.Equal(bytes.TrimSpace(raw), []byte("null"))
 }
 
 // RenewalSummary is the compared renewal subset of a certificate.

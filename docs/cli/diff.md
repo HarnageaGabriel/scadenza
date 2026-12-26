@@ -10,7 +10,7 @@ scadenza diff old.json new.json --format json
 scadenza diff old.json new.json --fail-on-regression
 ```
 
-The first argument is the older snapshot and the second is the newer one. Both must be readable `scadenza.scan/v1` JSON files, for example outputs of `scadenza scan --format json`. `-` is not accepted as a path (`SCD-0001`). A file that cannot be read, does not decode as a scan document, or has another `schema_version` reports [`SCD-0036`](../diagnostics/SCD-0036.md) and exits 2 without a diff.
+The first argument is the older snapshot and the second is the newer one. Both must be readable `scadenza.scan/v1` JSON files, for example outputs of `scadenza scan --format json`. `-` is not accepted as a path (`SCD-0001`). A file that cannot be read, does not decode as a scan document, has another `schema_version`, or is missing or null `certificates`, `findings`, or `coverage` reports [`SCD-0036`](../diagnostics/SCD-0036.md) and exits 2 without a diff, as do null array elements, a certificate without `fingerprint_sha256`, and duplicate `fingerprint_sha256` values.
 
 Options:
 
