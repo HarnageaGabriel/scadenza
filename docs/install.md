@@ -1,14 +1,15 @@
 # Install and verify scadenza
 
-There is **no tagged release yet**. Until 0.1.0, install from source:
+Install from source with Go, at the 0.1.0 tag or the newest published release:
 
 ```sh
-go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@main
+go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@v0.1.0
+go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@latest
 ```
 
 `go install` builds from source with your own toolchain and verifies modules
-against the Go checksum database. Pin a commit instead of `@main` in anything
-you automate.
+against the Go checksum database. Pin a version such as `@v0.1.0` or a commit
+in anything you automate.
 
 ## Release archives (from 0.1.0)
 

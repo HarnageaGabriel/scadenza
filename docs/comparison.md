@@ -37,8 +37,9 @@ mode (automatic, manual or unknown) with the evidence behind the answer.
 
 ## scadenza's limits
 
-- Pre-alpha: no tagged release yet, and the JSON schema may change before
-  0.1.0.
+- Early 0.x software: JSON output follows
+  [ADR 0007](adr/0007-json-compatibility.md), which allows only additive changes
+  within a `schema_version`.
 - It does not renew anything. Cluster and cloud access is read-only.
 - No passive network capture: only the domains and hosts you name are
   scanned.

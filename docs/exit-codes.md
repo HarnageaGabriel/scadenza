@@ -29,7 +29,7 @@ When more than one condition holds, the highest-priority code wins. The order is
 - **4 before 3.** When every requested external source is unavailable, any
   finding would be an artifact of missing data, so an operational failure is
   reported rather than a verdict.
-- **3 before 5.** A blocking finding keeps the pre-0.1.0 meaning of exit 3 for
+- **3 before 5.** A blocking finding keeps the meaning of exit 3 for
   CI. `--strict` and `--min-coverage` only decide the exit code when nothing
   else is wrong; they never hide a finding. When exit 4 or exit 3 wins, the incomplete
 condition is still emitted as warning-severity `SCD-0020`.

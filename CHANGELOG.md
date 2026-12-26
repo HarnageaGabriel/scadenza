@@ -4,6 +4,8 @@ All notable changes are listed here. Format: Keep a Changelog.
 
 ## Unreleased
 
+## 0.1.0 - 2026-12-26
+
 ### Highlights for 0.1.0
 
 - **Inventory sources.** Certificate Transparency through Cert Spotter, with
