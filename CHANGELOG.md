@@ -11,7 +11,10 @@ All notable changes are listed here. Format: Keep a Changelog.
   `internal/diff` package, which compares two `scadenza.scan/v1` documents by
   certificate fingerprint and finding key, reports coverage changes, and
   derives the closed regression list (`new-finding`, `renewal-mode`,
-  `renewal-health`, `manual-certificate-added`); no CLI yet.
+  `renewal-health`, `manual-certificate-added`); add the `scadenza diff
+  OLD.json NEW.json` command that renders the diff as table or JSON and
+  supports `--format` and `--fail-on-regression`, documented in
+  `docs/cli/diff.md`.
 
 ## 0.1.0 - 2026-12-26
 
