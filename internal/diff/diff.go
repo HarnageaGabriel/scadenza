@@ -210,13 +210,13 @@ type Result struct {
 
 // Compare compares an old and a new scan document at the given instant. A
 // change the evidence cannot settle is not a regression.
-func Compare(old, new ScanDocument, now time.Time) Result {
+func Compare(old, fresh ScanDocument, now time.Time) Result {
 	oldCertificates := map[string]inventory.Certificate{}
 	for _, certificate := range old.Certificates {
 		oldCertificates[certificate.Fingerprint] = certificate
 	}
 	newCertificates := map[string]inventory.Certificate{}
-	for _, certificate := range new.Certificates {
+	for _, certificate := range fresh.Certificates {
 		newCertificates[certificate.Fingerprint] = certificate
 	}
 
@@ -244,7 +244,7 @@ func Compare(old, new ScanDocument, now time.Time) Result {
 			removed = append(removed, summarize(certificate))
 		}
 	}
-	for _, certificate := range new.Certificates {
+	for _, certificate := range fresh.Certificates {
 		previous, ok := oldCertificates[certificate.Fingerprint]
 		if !ok {
 			continue
@@ -282,7 +282,7 @@ func Compare(old, new ScanDocument, now time.Time) Result {
 	sort.SliceStable(removed, func(i, j int) bool { return removed[i].Fingerprint < removed[j].Fingerprint })
 	sort.SliceStable(changed, func(i, j int) bool { return changed[i].Fingerprint < changed[j].Fingerprint })
 
-	findingsAdded, findingsResolved := compareFindings(old.Findings, new.Findings)
+	findingsAdded, findingsResolved := compareFindings(old.Findings, fresh.Findings)
 
 	failOn := map[string]bool{}
 	for _, kind := range config.DefaultFailOn() {
@@ -310,13 +310,13 @@ func Compare(old, new ScanDocument, now time.Time) Result {
 		return regressions[i].Detail < regressions[j].Detail
 	})
 
-	coverage := compareCoverage(old.Coverage, new.Coverage)
+	coverage := compareCoverage(old.Coverage, fresh.Coverage)
 
 	return Result{
 		SchemaVersion:  SchemaVersion,
 		GeneratedAt:    now,
 		OldGeneratedAt: old.GeneratedAt,
-		NewGeneratedAt: new.GeneratedAt,
+		NewGeneratedAt: fresh.GeneratedAt,
 		Summary: Summary{
 			Added:            len(added),
 			Removed:          len(removed),
@@ -351,23 +351,23 @@ func summarize(certificate inventory.Certificate) Certificate {
 	}
 }
 
-func certificateChanged(old, new Certificate) bool {
-	if old.Renewal.Mode != new.Renewal.Mode ||
-		old.Renewal.Health != new.Renewal.Health ||
-		old.CorrelationMethod != new.CorrelationMethod {
+func certificateChanged(old, fresh Certificate) bool {
+	if old.Renewal.Mode != fresh.Renewal.Mode ||
+		old.Renewal.Health != fresh.Renewal.Health ||
+		old.CorrelationMethod != fresh.CorrelationMethod {
 		return true
 	}
-	if !samePublic(old.Public, new.Public) {
+	if !samePublic(old.Public, fresh.Public) {
 		return true
 	}
-	return !sameOwners(old.Owners, new.Owners)
+	return !sameOwners(old.Owners, fresh.Owners)
 }
 
-func samePublic(old, new *bool) bool {
-	if old == nil || new == nil {
-		return old == nil && new == nil
+func samePublic(old, fresh *bool) bool {
+	if old == nil || fresh == nil {
+		return old == nil && fresh == nil
 	}
-	return *old == *new
+	return *old == *fresh
 }
 
 func canonicalOwners(owners []owner.Owner) []owner.Owner {
@@ -384,12 +384,12 @@ func canonicalOwners(owners []owner.Owner) []owner.Owner {
 	return result
 }
 
-func sameOwners(old, new []owner.Owner) bool {
-	if len(old) != len(new) {
+func sameOwners(old, fresh []owner.Owner) bool {
+	if len(old) != len(fresh) {
 		return false
 	}
 	for index := range old {
-		if old[index] != new[index] {
+		if old[index] != fresh[index] {
 			return false
 		}
 	}
@@ -399,9 +399,9 @@ func sameOwners(old, new []owner.Owner) bool {
 // Health levels are ordered as declared in internal/renewal: healthy,
 // degraded, configured, unknown. A later level is worse; an unknown value is
 // never a regression.
-func healthWorse(old, new string) bool {
+func healthWorse(old, fresh string) bool {
 	oldRank, oldKnown := healthRank(old)
-	newRank, newKnown := healthRank(new)
+	newRank, newKnown := healthRank(fresh)
 	return oldKnown && newKnown && newRank > oldRank
 }
 
@@ -419,7 +419,7 @@ func healthRank(health string) (int, bool) {
 	return 0, false
 }
 
-func compareFindings(old, new []inventory.Finding) ([]Finding, []Finding) {
+func compareFindings(old, fresh []inventory.Finding) ([]Finding, []Finding) {
 	type findingKey struct {
 		kind        string
 		fingerprint string
@@ -430,12 +430,12 @@ func compareFindings(old, new []inventory.Finding) ([]Finding, []Finding) {
 		oldKeys[findingKey{finding.Kind, finding.Fingerprint, finding.Detail}] = true
 	}
 	newKeys := map[findingKey]bool{}
-	for _, finding := range new {
+	for _, finding := range fresh {
 		newKeys[findingKey{finding.Kind, finding.Fingerprint, finding.Detail}] = true
 	}
 	added := []Finding{}
 	seenAdded := map[findingKey]bool{}
-	for _, finding := range new {
+	for _, finding := range fresh {
 		key := findingKey{finding.Kind, finding.Fingerprint, finding.Detail}
 		if !oldKeys[key] && !seenAdded[key] {
 			seenAdded[key] = true
@@ -477,13 +477,13 @@ func sortFindings(findings []Finding) {
 	})
 }
 
-func compareCoverage(old, new inventory.Coverage) Coverage {
+func compareCoverage(old, fresh inventory.Coverage) Coverage {
 	oldStatus := map[string]string{}
 	for _, source := range old.Sources {
 		oldStatus[source.Name] = source.Status
 	}
 	newStatus := map[string]string{}
-	for _, source := range new.Sources {
+	for _, source := range fresh.Sources {
 		newStatus[source.Name] = source.Status
 	}
 	names := map[string]bool{}
@@ -506,8 +506,8 @@ func compareCoverage(old, new inventory.Coverage) Coverage {
 	}
 	return Coverage{
 		OldRatio:          old.Ratio,
-		NewRatio:          new.Ratio,
-		CoverageDecreased: new.Ratio < old.Ratio,
+		NewRatio:          fresh.Ratio,
+		CoverageDecreased: fresh.Ratio < old.Ratio,
 		ChangedSources:    changed,
 	}
 }

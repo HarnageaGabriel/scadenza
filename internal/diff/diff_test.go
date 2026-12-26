@@ -118,12 +118,12 @@ func TestCompareCertificates(t *testing.T) {
 		scanCert('9', renewal.ModeUnknown, renewal.HealthUnknown),
 		unchangedOld, ownersChangedOld, publicChangedOld, correlationChangedOld, modeChangedOld,
 	}, nil, inventory.Coverage{})
-	new := scanDoc(fixedNow, []inventory.Certificate{
+	fresh := scanDoc(fixedNow, []inventory.Certificate{
 		modeChangedNew, scanCert('a', renewal.ModeAutomatic, renewal.HealthHealthy),
 		correlationChangedNew, publicChangedNew, ownersChangedNew, unchanged,
 	}, nil, inventory.Coverage{})
 
-	result := Compare(old, new, fixedNow)
+	result := Compare(old, fresh, fixedNow)
 
 	if result.SchemaVersion != SchemaVersion {
 		t.Fatalf("schema_version = %q", result.SchemaVersion)
@@ -172,9 +172,9 @@ func TestCompareFindingsByKey(t *testing.T) {
 	detailChangedNew.Detail = "new detail"
 
 	old := scanDoc(fixedNow, nil, []inventory.Finding{shared, resolved, detailChangedOld}, inventory.Coverage{})
-	new := scanDoc(fixedNow, nil, []inventory.Finding{shared, added, added, detailChangedNew}, inventory.Coverage{})
+	fresh := scanDoc(fixedNow, nil, []inventory.Finding{shared, added, added, detailChangedNew}, inventory.Coverage{})
 
-	result := Compare(old, new, fixedNow)
+	result := Compare(old, fresh, fixedNow)
 
 	if result.Summary.FindingsAdded != 2 || result.Summary.FindingsResolved != 2 {
 		t.Fatalf("summary = %+v", result.Summary)
@@ -224,12 +224,12 @@ func TestCompareRegressionRules(t *testing.T) {
 	old := scanDoc(fixedNow, []inventory.Certificate{
 		automaticHealthy, automaticHealthyB, unknownToManualOld, degradedText, configuredText, unknownHealthText, betterOld, bogusOld,
 	}, nil, inventory.Coverage{})
-	new := scanDoc(fixedNow, []inventory.Certificate{
+	fresh := scanDoc(fixedNow, []inventory.Certificate{
 		toManual, toUnknown, unknownToManualNew, degradedNew, configuredNew, unknownHealthNew, betterNew, bogusNew,
 		manualAdded, automaticAdded,
 	}, []inventory.Finding{newFinding, informationalFinding}, inventory.Coverage{})
 
-	result := Compare(old, new, fixedNow)
+	result := Compare(old, fresh, fixedNow)
 
 	want := map[string]bool{
 		RegressionNewFinding:             true,
@@ -274,7 +274,7 @@ func TestCompareCoverage(t *testing.T) {
 			{Name: "tls", Status: inventory.SourceStatusFailed},
 		},
 	})
-	new := scanDoc(fixedNow, nil, nil, inventory.Coverage{
+	fresh := scanDoc(fixedNow, nil, nil, inventory.Coverage{
 		Ratio: 0.5,
 		Sources: []inventory.SourceCoverage{
 			{Name: "kube", Status: inventory.SourceStatusOK},
@@ -282,7 +282,7 @@ func TestCompareCoverage(t *testing.T) {
 			{Name: "tls", Status: inventory.SourceStatusFailed},
 		},
 	})
-	result := Compare(old, new, fixedNow)
+	result := Compare(old, fresh, fixedNow)
 	if !result.Coverage.CoverageDecreased {
 		t.Fatal("coverage_decreased = false")
 	}
@@ -297,7 +297,7 @@ func TestCompareCoverage(t *testing.T) {
 	if result.Summary.Regressions != 0 {
 		t.Fatalf("coverage change produced regressions: %+v", result.Regressions)
 	}
-	same := Compare(new, new, fixedNow)
+	same := Compare(fresh, fresh, fixedNow)
 	if same.Coverage.CoverageDecreased || len(same.Coverage.ChangedSources) != 0 {
 		t.Fatalf("identical coverage = %+v", same.Coverage)
 	}
@@ -341,10 +341,10 @@ func TestResultValidatesAgainstSchema(t *testing.T) {
 	old := scanDoc(fixedNow, []inventory.Certificate{oldCert, removed}, []inventory.Finding{resolved}, inventory.Coverage{
 		Ratio: 0.9, Sources: []inventory.SourceCoverage{{Name: "tls", Status: inventory.SourceStatusOK}},
 	})
-	new := scanDoc(fixedNow, []inventory.Certificate{newCert, addedManual}, []inventory.Finding{finding}, inventory.Coverage{
+	fresh := scanDoc(fixedNow, []inventory.Certificate{newCert, addedManual}, []inventory.Finding{finding}, inventory.Coverage{
 		Ratio: 0.5, Sources: []inventory.SourceCoverage{{Name: "tls", Status: inventory.SourceStatusPartial}},
 	})
-	result := Compare(old, new, fixedNow)
+	result := Compare(old, fresh, fixedNow)
 	output, err := json.Marshal(result)
 	if err != nil {
 		t.Fatal(err)
