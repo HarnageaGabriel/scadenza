@@ -78,6 +78,50 @@ func TestCTFallbackAndFailures(t *testing.T) {
 	}
 }
 
+func TestCTRateLimitHint(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		switch request.URL.Path {
+		case "/cert":
+			writer.WriteHeader(http.StatusTooManyRequests)
+			_, _ = writer.Write([]byte(`{"error":"rate_limited"}`))
+		case "/crt":
+			_, _ = writer.Write([]byte(crtSHOne))
+		}
+	}))
+	defer server.Close()
+	t.Setenv("SCADENZA_CERTSPOTTER_KEY", "")
+	var stdout, stderr bytes.Buffer
+	code := execute(context.Background(), []string{"ct", "example.com", "--format", "json"}, &stdout, &stderr, testCTDependencies(server.URL+"/cert", server.URL+"/crt"))
+	if code != ExitOK {
+		t.Fatalf("exit=%d stderr=%s", code, stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "hint: set SCADENZA_CERTSPOTTER_KEY or retry later") || !strings.Contains(stderr.String(), "renewal mode may show as unknown") {
+		t.Fatalf("stderr missing the rate limit hint: %s", stderr.String())
+	}
+	if strings.Contains(stdout.String(), "hint:") {
+		t.Fatalf("stdout carries the hint: %s", stdout.String())
+	}
+	t.Setenv("SCADENZA_CERTSPOTTER_KEY", "test-key-value")
+	stdout.Reset()
+	stderr.Reset()
+	code = execute(context.Background(), []string{"ct", "example.com", "--format", "json"}, &stdout, &stderr, testCTDependencies(server.URL+"/cert", server.URL+"/crt"))
+	if code != ExitOK || !strings.Contains(stderr.String(), "renewal mode may show as unknown") || strings.Contains(stderr.String(), "set SCADENZA_CERTSPOTTER_KEY") || strings.Contains(stderr.String(), "test-key-value") {
+		t.Fatalf("key-set hint wrong: exit=%d stderr=%s", code, stderr.String())
+	}
+	var hintOutput bytes.Buffer
+	hinted := false
+	emitCertSpotterRateLimitHint(&hintOutput, "SCD-0003", "crtsh", &hinted)
+	emitCertSpotterRateLimitHint(&hintOutput, "SCD-0002", "certspotter", &hinted)
+	if hintOutput.Len() != 0 || hinted {
+		t.Fatalf("hint must only fire for a certspotter rate limit: %q", hintOutput.String())
+	}
+	emitCertSpotterRateLimitHint(&hintOutput, "SCD-0003", "certspotter", &hinted)
+	emitCertSpotterRateLimitHint(&hintOutput, "SCD-0003", "certspotter", &hinted)
+	if strings.Count(hintOutput.String(), "hint:") != 1 {
+		t.Fatalf("hint must print once per run: %q", hintOutput.String())
+	}
+}
+
 func TestCTValidation(t *testing.T) {
 	for _, args := range [][]string{{"ct", "https://example.com"}, {"ct", "example.com", "--format", "xml"}, {"ct", "example.com", "--source", "unknown"}, {"ct", "example.com", "--max-results", "0"}} {
 		var stdout, stderr bytes.Buffer

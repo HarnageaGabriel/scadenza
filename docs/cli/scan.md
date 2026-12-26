@@ -60,6 +60,10 @@ contributed are guarded.
 
 ## Certificate Transparency limits
 
+When Cert Spotter rate limits, scadenza prints a hint on stderr once per run:
+set `SCADENZA_CERTSPOTTER_KEY` or retry later. The fallback source can be less
+complete, so renewal mode may show as `unknown`.
+
 A Certificate Transparency query collects at most 50000 entries. When a source
 reaches that cap the result stops there, the source is reported as `partial` in
 `coverage` with the detail `the result stopped at the 50000-entry cap`, and
@@ -361,6 +365,9 @@ after the document was written keeps the exit code the results decide. See
 [exit codes](../exit-codes.md).
 
 ## Output
+
+The table collapses `not_checked` findings into one row per reason with the
+number of certificates affected. JSON and CSV list every one.
 
 JSON follows [`scadenza.scan/v1`](../schema/scan-v1.schema.json) and contains
 `schema_version`, `generated_at`, `domains`, `sources_used`, `certificates`,

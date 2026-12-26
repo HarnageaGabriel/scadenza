@@ -152,6 +152,42 @@ func TestScanGoldenDiagnosticsAndUnresolved(t *testing.T) {
 	}
 }
 
+func TestScanRateLimitHintOncePerRun(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		switch request.URL.Path {
+		case "/cert":
+			writer.WriteHeader(http.StatusTooManyRequests)
+			_, _ = writer.Write([]byte(`{"error":"rate_limited"}`))
+		case "/crt":
+			_, _ = writer.Write([]byte(crtSHOne))
+		}
+	}))
+	defer server.Close()
+	t.Setenv("SCADENZA_CERTSPOTTER_KEY", "")
+	dependencies := scanDependencies(server.URL+"/crt", goldenProber())
+	dependencies.sources["certspotter"] = &ct.CertSpotter{
+		Client: &httpx.Client{HTTP: http.DefaultClient, UserAgent: "test", MaxAttempts: 1, Sleep: func(context.Context, time.Duration) error { return nil }},
+		URL:    server.URL + "/cert",
+	}
+	var stdout, stderr bytes.Buffer
+	code := execute(context.Background(), []string{"scan", "--domain", "example.com", "--domain", "example.org", "--format", "json"}, &stdout, &stderr, dependencies)
+	if code != ExitFindingsPresent {
+		t.Fatalf("exit=%d stderr=%s", code, stderr.String())
+	}
+	if got := strings.Count(stderr.String(), "SCD-0003"); got != 2 {
+		t.Fatalf("SCD-0003 lines = %d, want one per domain: %s", got, stderr.String())
+	}
+	if got := strings.Count(stderr.String(), "hint:"); got != 1 {
+		t.Fatalf("hint lines = %d, want once per run: %s", got, stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "set SCADENZA_CERTSPOTTER_KEY or retry later") || !strings.Contains(stderr.String(), "renewal mode may show as unknown") {
+		t.Fatalf("stderr missing the rate limit hint: %s", stderr.String())
+	}
+	if strings.Contains(stdout.String(), "hint:") {
+		t.Fatalf("stdout carries the hint: %s", stdout.String())
+	}
+}
+
 // testNowScan fixes wall-clock time so certificate lifetimes and verification are deterministic.
 var testNowScan = time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
 

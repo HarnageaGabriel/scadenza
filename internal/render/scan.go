@@ -185,7 +185,23 @@ func writeFindings(writer io.Writer, findings []inventory.Finding) error {
 	if _, err := fmt.Fprintln(output, "KIND\tFINGERPRINT\tNAMES\tDETAIL"); err != nil {
 		return err
 	}
+	notChecked := map[string]int{}
+	order := []string{}
 	for _, finding := range findings {
+		if finding.Kind == inventory.KindNotChecked {
+			seen := map[string]bool{}
+			for _, reason := range notCheckedReasons(finding.Detail) {
+				if seen[reason] {
+					continue
+				}
+				seen[reason] = true
+				if notChecked[reason] == 0 {
+					order = append(order, reason)
+				}
+				notChecked[reason]++
+			}
+			continue
+		}
 		if _, err := fmt.Fprintf(output, "%s\t%s\t%s\t%s\n",
 			sanitizeCell(finding.Kind),
 			sanitizeCell(displayFingerprint(finding.Fingerprint)),
@@ -195,7 +211,38 @@ func writeFindings(writer io.Writer, findings []inventory.Finding) error {
 			return err
 		}
 	}
+	// One row per reason keeps a partial scan visible without burying the
+	// other findings; the per-certificate list stays in JSON and CSV.
+	for _, reason := range order {
+		if _, err := fmt.Fprintf(output, "not_checked\t-\t-\t%s\n",
+			sanitizeCell(fmt.Sprintf("%d certificate(s): %s; full list: --format json or --format csv", notChecked[reason], reason)),
+		); err != nil {
+			return err
+		}
+	}
 	return output.Flush()
+}
+
+// notCheckedReasons extracts the reasons from a not_checked detail as written
+// by inventory.classify: either a fixed sentence or a list of "name (state)"
+// entries.
+func notCheckedReasons(detail string) []string {
+	const prefix = "not verified as absent: "
+	if !strings.HasPrefix(detail, prefix) {
+		return []string{detail}
+	}
+	list := strings.TrimPrefix(detail, prefix)
+	if !strings.HasSuffix(list, ")") {
+		return []string{detail}
+	}
+	reasons := []string{}
+	for _, entry := range strings.Split(strings.TrimSuffix(list, ")"), "), ") {
+		if open := strings.LastIndex(entry, " ("); open >= 0 {
+			entry = entry[open+2:]
+		}
+		reasons = append(reasons, entry)
+	}
+	return reasons
 }
 
 // writeRisks prints the renewal risks as a summary at the end of the table. The

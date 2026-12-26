@@ -509,6 +509,65 @@ func TestScanTableAbbreviatesIdentifiers(t *testing.T) {
 	}
 }
 
+func TestScanTableGroupsNotCheckedByReason(t *testing.T) {
+	findings := []inventory.Finding{
+		{Kind: inventory.KindNotChecked, Fingerprint: strings.Repeat("a", 64), Names: []string{"*.a.example.com"}, Detail: "not verified as absent: *.a.example.com (wildcard)"},
+		{Kind: inventory.KindNotChecked, Fingerprint: strings.Repeat("b", 64), Names: []string{"*.b.example.com"}, Detail: "not verified as absent: *.b.example.com (wildcard)"},
+		{Kind: inventory.KindNotChecked, Fingerprint: strings.Repeat("c", 64), Names: []string{"c.example.com"}, Detail: "not verified as absent: c.example.com (probe-error:dns)"},
+		{Kind: inventory.KindNotChecked, Fingerprint: strings.Repeat("d", 64), Names: []string{"*.d.example.com", "d.example.com"}, Detail: "not verified as absent: *.d.example.com (wildcard), d.example.com (probe-error:dns)"},
+		{Kind: inventory.KindNotChecked, Fingerprint: strings.Repeat("e", 64), Names: []string{"e.example.com"}, Detail: "certificate expired before the scan; not compared"},
+		{Kind: inventory.KindCTOnly, Fingerprint: strings.Repeat("f", 64), Names: []string{"f.example.com"}, Detail: "issued in Certificate Transparency and not presented by any probed host"},
+	}
+	document := ScanDocument{Findings: findings, Coverage: inventory.Coverage{TargetsRequested: 2, TargetsProbed: 1, NamesNotChecked: 5, Ratio: 0.5, Sources: []inventory.SourceCoverage{{Name: "tls", Status: "partial"}}}}
+	var table bytes.Buffer
+	if err := Scan(&table, "table", document); err != nil {
+		t.Fatal(err)
+	}
+	rendered := table.String()
+	for _, want := range []string{
+		"3 certificate(s): wildcard; full list: --format json or --format csv",
+		"2 certificate(s): probe-error:dns; full list: --format json or --format csv",
+		"1 certificate(s): certificate expired before the scan; not compared; full list: --format json or --format csv",
+		"COVERAGE requested=2 probed=1 failed=0 not_checked=5 ratio=50.00% sources=tls:partial",
+	} {
+		if !strings.Contains(rendered, want) {
+			t.Errorf("table missing %q:\n%s", want, rendered)
+		}
+	}
+	if got := strings.Count(rendered, "\nnot_checked"); got != 3 {
+		t.Errorf("not_checked rows = %d, want one per reason:\n%s", got, rendered)
+	}
+	if !strings.Contains(rendered, "ct_only") || !strings.Contains(rendered, "ffffffffffff…") {
+		t.Errorf("table lost the ct_only row:\n%s", rendered)
+	}
+	var jsonOutput bytes.Buffer
+	if err := Scan(&jsonOutput, "json", document); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Count(jsonOutput.String(), `"kind":"not_checked"`); got != 5 {
+		t.Errorf("JSON not_checked findings = %d, want every certificate kept", got)
+	}
+}
+
+func TestNotCheckedReasons(t *testing.T) {
+	cases := []struct {
+		name   string
+		detail string
+		want   []string
+	}{
+		{"fixed sentence", "certificate expired before the scan; not compared", []string{"certificate expired before the scan; not compared"}},
+		{"comma in name", "not verified as absent: Acme, Inc. (probe-error:dns), b.example.com (wildcard)", []string{"probe-error:dns", "wildcard"}},
+		{"paren in name", "not verified as absent: a (b.example.com (probe-error:dns)", []string{"probe-error:dns"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := notCheckedReasons(tc.detail); !slices.Equal(got, tc.want) {
+				t.Errorf("notCheckedReasons(%q) = %q, want %q", tc.detail, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestDisplayIssuer(t *testing.T) {
 	cases := []struct {
 		name  string
