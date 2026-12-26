@@ -5,9 +5,10 @@ The composite action at the repository root (`action.yml`) runs
 the job. It needs a **Linux runner** (the build and scan steps use bash) and is
 not published to the GitHub Marketplace.
 
-No tagged release exists yet, so the action builds scadenza from its own
-checkout with the Go toolchain pinned in `go.mod`. Reference it by full commit
-SHA, never by branch:
+The action builds scadenza from its own checkout with the Go toolchain pinned in
+`go.mod`, so `HarnageaGabriel/scadenza@v0.1.0` runs the tagged 0.1.0 source.
+Pin by full commit SHA in real workflows, because a tag can move and a branch
+always does:
 
 ```yaml
 name: certificate-scan
