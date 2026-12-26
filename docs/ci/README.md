@@ -95,20 +95,19 @@ carries a `coverage` object, so a partial scan never looks clean.
 
 ## Pin the version
 
-scadenza 0.1.0 is not released yet. Until it is, install the module pinned to
-a commit, never to a branch:
+Pin scadenza to a version or a commit, never to a branch:
 
 ```sh
-go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@4ea3e622a8494b0a63334c7db87cc87c31d51fb0
+go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@v0.1.0
 ```
 
-Replace the commit with the `main` commit you want to trust, and move it
-forward deliberately. The module declares Go 1.26.12, so the build image must
-provide it or let the Go toolchain download it (`GOTOOLCHAIN=auto`, the
-default). `@main` in an automated pipeline installs whatever the branch points
-to at run time.
+To trust a commit instead, pin the `main` commit you want to trust. Move the
+version or commit forward deliberately. The module declares Go 1.26.12, so the
+build image must provide it or let the Go toolchain download it
+(`GOTOOLCHAIN=auto`, the default). `@main` in an automated pipeline installs
+whatever the branch points to at run time.
 
-When 0.1.0 exists, install the release archive and verify it with
-`scripts/verify-release.sh v0.1.0` instead; see [install](../install.md) and
+To use the verified release archive instead, install it and check it with
+`scripts/verify-release.sh v0.1.0`; see [install](../install.md) and
 the release block in [GitLab CI](gitlab-ci.md) and
 [Azure Pipelines](azure-pipelines.md).

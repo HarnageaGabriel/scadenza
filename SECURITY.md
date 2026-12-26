@@ -2,9 +2,8 @@
 
 ## Supported versions
 
-During pre-alpha development, only the latest commit on `main` receives
-security fixes. Published support windows will be documented before the first
-stable release.
+scadenza is 0.x software. Only the latest release receives security fixes;
+older releases are not supported.
 
 ## Reporting a vulnerability
 
