@@ -53,7 +53,7 @@ type Document struct {
 type Group struct {
 	Names               []string  `json:"names"`
 	Issuers             []string  `json:"issuers"`
-	Renewals            int       `json:"renewals"`
+	Issuances           int       `json:"issuances"`
 	FirstNotBefore      time.Time `json:"first_not_before"`
 	LastNotBefore       time.Time `json:"last_not_before"`
 	CurrentLifetimeDays int       `json:"current_lifetime_days"`
@@ -116,6 +116,7 @@ func buildGroup(bucket *bucket, now time.Time) Group {
 	issuerSet := map[string]bool{}
 	seen := map[string]bool{}
 	raw := make([]time.Time, 0, len(bucket.records))
+	unique := make([]ct.Certificate, 0, len(bucket.records))
 	for _, record := range bucket.records {
 		issuance := renewal.Issuance{
 			Names:       record.SubjectNames,
@@ -134,8 +135,10 @@ func buildGroup(bucket *bucket, now time.Time) Group {
 		}
 		seen[identity] = true
 		raw = append(raw, record.NotBefore)
+		unique = append(unique, record)
 	}
 	instants := renewal.CollapseNearbyIssuances(raw, renewal.InferredIssuanceGap)
+	representatives := representativeRecords(unique, instants)
 	issuers := make([]string, 0, len(issuerSet))
 	for issuer := range issuerSet {
 		issuers = append(issuers, issuer)
@@ -145,12 +148,12 @@ func buildGroup(bucket *bucket, now time.Time) Group {
 	group := Group{
 		Names:          append([]string{}, bucket.names...),
 		Issuers:        issuers,
-		Renewals:       len(instants),
+		Issuances:      len(instants),
 		FirstNotBefore: instants[0].UTC(),
 		LastNotBefore:  instants[len(instants)-1].UTC(),
 		IntervalsDays:  []int{},
 	}
-	latest := latestRecord(bucket.records, instants[len(instants)-1])
+	latest := representatives[len(representatives)-1]
 	lifetime := latest.NotAfter.Sub(latest.NotBefore)
 	if lifetime > 0 {
 		group.CurrentLifetimeDays = int(lifetime / (24 * time.Hour))
@@ -175,19 +178,24 @@ func buildGroup(bucket *bucket, now time.Time) Group {
 	return group
 }
 
-func latestRecord(records []ct.Certificate, instant time.Time) ct.Certificate {
-	var latest ct.Certificate
-	found := false
-	for _, record := range records {
-		if !record.NotBefore.Equal(instant) {
-			continue
+func representativeRecords(records []ct.Certificate, instants []time.Time) []ct.Certificate {
+	representatives := make([]ct.Certificate, len(instants))
+	for index, instant := range instants {
+		var latest ct.Certificate
+		found := false
+		for _, record := range records {
+			if record.NotBefore.Before(instant) || record.NotBefore.Sub(instant) >= renewal.InferredIssuanceGap {
+				continue
+			}
+			if !found || record.NotBefore.After(latest.NotBefore) ||
+				(record.NotBefore.Equal(latest.NotBefore) && record.NotAfter.After(latest.NotAfter)) {
+				latest = record
+				found = true
+			}
 		}
-		if !found || record.NotAfter.After(latest.NotAfter) {
-			latest = record
-			found = true
-		}
+		representatives[index] = latest
 	}
-	return latest
+	return representatives
 }
 
 func normalizedNames(values []string) []string {

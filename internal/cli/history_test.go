@@ -88,7 +88,7 @@ func TestHistoryNormal(t *testing.T) {
 		t.Fatalf("exit = %d; stderr=%s", code, stderr.String())
 	}
 	output := stdout.String()
-	for _, want := range []string{`"schema_version":"scadenza.history/v1"`, `"domain":"example.com"`, `"sources_used":["certspotter"]`, `"source_depth":"unexpired-only"`, `"renewals":2`} {
+	for _, want := range []string{`"schema_version":"scadenza.history/v1"`, `"domain":"example.com"`, `"sources_used":["certspotter"]`, `"source_depth":"unexpired-only"`, `"issuances":2`} {
 		if !strings.Contains(output, want) {
 			t.Fatalf("output missing %q: %s", want, output)
 		}
@@ -114,7 +114,7 @@ func TestHistoryExpiredFlag(t *testing.T) {
 	if !source.lastQuery.IncludeExpired {
 		t.Fatal("--expired was not passed to the source")
 	}
-	for _, want := range []string{`"source_depth":"includes-expired"`, `"renewals":2`} {
+	for _, want := range []string{`"source_depth":"includes-expired"`, `"issuances":2`} {
 		if !strings.Contains(stdout.String(), want) {
 			t.Fatalf("output missing %q: %s", want, stdout.String())
 		}
@@ -130,7 +130,7 @@ func TestHistoryExpiredFlag(t *testing.T) {
 	if source.lastQuery.IncludeExpired {
 		t.Fatal("--expired defaulted to true")
 	}
-	for _, want := range []string{`"source_depth":"unexpired-only"`, `"renewals":1`} {
+	for _, want := range []string{`"source_depth":"unexpired-only"`, `"issuances":1`} {
 		if !strings.Contains(stdout.String(), want) {
 			t.Fatalf("output missing %q: %s", want, stdout.String())
 		}
@@ -166,7 +166,7 @@ func TestHistoryNoResults(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("exit = %d, want %d; stderr=%s", code, ExitOK, stderr.String())
 	}
-	for _, want := range []string{"HISTORY domain=example.com sources=certspotter depth=unexpired-only\n", "NAMES  RENEWALS  FIRST ISSUED  LAST ISSUED  LIFETIME  MEDIAN DAYS  REGULAR  ISSUERS\n"} {
+	for _, want := range []string{"HISTORY domain=example.com sources=certspotter depth=unexpired-only\n", "NAMES  ISSUANCES  FIRST ISSUED  LAST ISSUED  LIFETIME  MEDIAN DAYS  REGULAR  ISSUERS\n"} {
 		if !strings.Contains(stdout.String(), want) {
 			t.Fatalf("empty table missing %q:\n%s", want, stdout.String())
 		}

@@ -36,13 +36,13 @@ with the 24h collapse window), so the counts are not inflated.
 ## Columns
 
 - `NAMES` — the names of the group; the table shows three names then `+N more`.
-- `RENEWALS` — the number of de-duplicated issuances after the first.
+- `ISSUANCES` — the number of de-duplicated issuances after the 24h collapse.
 - `FIRST ISSUED` / `LAST ISSUED` — the first and last `notBefore` dates.
 - `LIFETIME` — the lifetime in days of the latest issuance.
-- `MEDIAN DAYS` — the median interval in days between consecutive renewals.
+- `MEDIAN DAYS` — the median interval in days between consecutive issuances.
 - `REGULAR` — `yes` when the ADR 0011 path A or B cadence rule accepts the
   group's cadence (the same logic as the renewal classification, not duplicated
-  thresholds), `no` otherwise, and `-` when there are fewer than two renewals.
+  thresholds), `no` otherwise, and `-` when there are fewer than two issuances.
 - `ISSUERS` — the issuer common names seen in the group.
 
 ## The history is evidence only
@@ -68,10 +68,10 @@ still valid at query time):
 
 ```text
 HISTORY domain=go.dev sources=certspotter depth=unexpired-only
-NAMES              RENEWALS  FIRST ISSUED  LAST ISSUED  LIFETIME  MEDIAN DAYS  REGULAR  ISSUERS
-dev-worker.go.dev  6         2026-10-05    2026-12-24   45        10           no       WR3 (Google Trust Services)
-pkg.go.dev         2         2026-10-21    2026-12-14   90        54           yes      WR3 (Google Trust Services)
-go.dev             1         2026-12-09    2026-12-09   45        0            -        WR3 (Google Trust Services)
+NAMES              ISSUANCES  FIRST ISSUED  LAST ISSUED  LIFETIME  MEDIAN DAYS  REGULAR  ISSUERS
+dev-worker.go.dev  6          2026-10-05    2026-12-24   45        10           no       WR3 (Google Trust Services)
+pkg.go.dev         2          2026-10-21    2026-12-14   90        54           yes      WR3 (Google Trust Services)
+go.dev             1          2026-12-09    2026-12-09   45        0            -        WR3 (Google Trust Services)
 NOTE older renewals are not visible with this source; use --source crtsh --expired to include expired certificates
 ```
 

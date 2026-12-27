@@ -41,7 +41,7 @@ func writeHistoryTable(writer io.Writer, document history.Document) error {
 	); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintln(output, "NAMES\tRENEWALS\tFIRST ISSUED\tLAST ISSUED\tLIFETIME\tMEDIAN DAYS\tREGULAR\tISSUERS"); err != nil {
+	if _, err := fmt.Fprintln(output, "NAMES\tISSUANCES\tFIRST ISSUED\tLAST ISSUED\tLIFETIME\tMEDIAN DAYS\tREGULAR\tISSUERS"); err != nil {
 		return err
 	}
 	for _, group := range document.Groups {
@@ -63,7 +63,7 @@ func writeHistoryTable(writer io.Writer, document history.Document) error {
 		}
 		if _, err := fmt.Fprintf(output, "%s\t%d\t%s\t%s\t%d\t%d\t%s\t%s\n",
 			sanitizeCell(displayNames(group.Names)),
-			group.Renewals,
+			group.Issuances,
 			group.FirstNotBefore.UTC().Format("2006-01-02"),
 			group.LastNotBefore.UTC().Format("2006-01-02"),
 			group.CurrentLifetimeDays,

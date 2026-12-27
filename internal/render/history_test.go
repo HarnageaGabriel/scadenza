@@ -19,7 +19,7 @@ func historyDocument(regular *bool) history.Document {
 		Groups: []history.Group{{
 			Names:               []string{"example.com", "www.example.com"},
 			Issuers:             []string{"Example Root"},
-			Renewals:            2,
+			Issuances:           2,
 			FirstNotBefore:      time.Date(2025, 11, 15, 0, 0, 0, 0, time.UTC),
 			LastNotBefore:       time.Date(2026, 1, 14, 0, 0, 0, 0, time.UTC),
 			CurrentLifetimeDays: 90,
@@ -41,7 +41,7 @@ func TestHistoryTable(t *testing.T) {
 	for _, want := range []string{
 		"HISTORY domain=example.com sources=certspotter depth=unexpired-only\n",
 		"NAMES",
-		"RENEWALS",
+		"ISSUANCES",
 		"FIRST ISSUED",
 		"LAST ISSUED",
 		"LIFETIME",

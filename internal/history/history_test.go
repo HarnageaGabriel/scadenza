@@ -51,7 +51,7 @@ func TestGroupingAndNameNormalisation(t *testing.T) {
 	if !reflect.DeepEqual(first.Issuers, []string{"CN=CA", "CN=CA2"}) {
 		t.Fatalf("issuers = %v", first.Issuers)
 	}
-	if first.Renewals != 2 || !reflect.DeepEqual(first.IntervalsDays, []int{31}) {
+	if first.Issuances != 2 || !reflect.DeepEqual(first.IntervalsDays, []int{31}) {
 		t.Fatalf("group = %+v", first)
 	}
 	if !first.FirstNotBefore.Equal(at("2026-01-01T00:00:00Z")) || !first.LastNotBefore.Equal(at("2026-02-01T00:00:00Z")) {
@@ -78,8 +78,8 @@ func TestDedupAndCollapseWindow(t *testing.T) {
 		t.Fatalf("groups = %+v", document.Groups)
 	}
 	group := document.Groups[0]
-	if group.Renewals != 2 {
-		t.Fatalf("renewals = %d, want 2", group.Renewals)
+	if group.Issuances != 2 {
+		t.Fatalf("issuances = %d, want 2", group.Issuances)
 	}
 	if !reflect.DeepEqual(group.IntervalsDays, []int{60}) || group.MedianIntervalDays != 60 {
 		t.Fatalf("intervals = %v median = %d", group.IntervalsDays, group.MedianIntervalDays)
@@ -92,6 +92,29 @@ func TestDedupAndCollapseWindow(t *testing.T) {
 	}
 	if group.Regular == nil || !*group.Regular {
 		t.Fatalf("regular = %v, want true (ADR 0011 path B)", group.Regular)
+	}
+}
+
+func TestLaterRecordInFinalRoundWins(t *testing.T) {
+	now := at("2026-02-25T00:00:00Z")
+	records := []ct.Certificate{
+		record([]string{"example.com"}, at("2026-01-01T00:00:00Z"), 90, "CN=CA", "1", "f1"),
+		record([]string{"example.com"}, at("2026-02-15T00:00:00Z"), 90, "CN=CA", "2", "f2"),
+		record([]string{"example.com"}, at("2026-02-15T12:00:00Z"), 45, "CN=CA", "3", "f3"),
+	}
+	document := Build(records, Options{Domain: "example.com", SourcesUsed: []string{"crtsh"}}, now)
+	group := document.Groups[0]
+	if group.Issuances != 2 || !reflect.DeepEqual(group.IntervalsDays, []int{45}) || group.MedianIntervalDays != 45 {
+		t.Fatalf("group = %+v", group)
+	}
+	if !group.LastNotBefore.Equal(at("2026-02-15T00:00:00Z")) {
+		t.Fatalf("last_not_before = %v", group.LastNotBefore)
+	}
+	if group.CurrentLifetimeDays != 45 {
+		t.Fatalf("current_lifetime_days = %d, want 45", group.CurrentLifetimeDays)
+	}
+	if group.Regular == nil || *group.Regular {
+		t.Fatalf("regular = %v, want false (later lifetime must feed the cadence check)", group.Regular)
 	}
 }
 
@@ -144,15 +167,15 @@ func TestRegularPathAAndPathBFalse(t *testing.T) {
 	}
 }
 
-func TestFewerThanTwoRenewalsOmitsRegular(t *testing.T) {
+func TestFewerThanTwoIssuancesOmitsRegular(t *testing.T) {
 	now := at("2026-06-01T00:00:00Z")
 	records := []ct.Certificate{
 		record([]string{"example.com"}, at("2026-05-01T00:00:00Z"), 90, "CN=CA", "1", "f1"),
 	}
 	document := Build(records, Options{Domain: "example.com", SourcesUsed: []string{"certspotter"}}, now)
 	group := document.Groups[0]
-	if group.Renewals != 1 {
-		t.Fatalf("renewals = %d", group.Renewals)
+	if group.Issuances != 1 {
+		t.Fatalf("issuances = %d", group.Issuances)
 	}
 	if group.Regular != nil {
 		t.Fatalf("regular = %v, want omitted", *group.Regular)

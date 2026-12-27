@@ -22,14 +22,14 @@ Part A adds this ADR, the output contract, and the pure grouping package; the
    source selection and fallback and the same `--expired` meaning as `scadenza
    ct`. Records are grouped by exact SAN set, case-insensitive and sorted.
 3. **Per group.** Each group reports its names, the issuer names seen, the
-   number of renewals (de-duplicated issuances: a precertificate and its final
-   certificate and duplicate records collapse exactly as the cadence inference
-   does, with the 24h collapse window), the first and last `notBefore`, the
+   number of issuances (de-duplicated issuances after the 24h collapse: a
+   precertificate and its final certificate and duplicate records collapse
+   exactly as the cadence inference does), the first and last `notBefore`, the
    current lifetime in days of the latest issuance, the intervals in days
-   between consecutive renewals, the median interval in days, and `regular`.
+   between consecutive issuances, the median interval in days, and `regular`.
    `regular` is true when the ADR 0011 path A or B cadence rule accepts the
    group's cadence (the same logic, not duplicated thresholds), false otherwise,
-   and omitted when there are fewer than two renewals. The history never states
+   and omitted when there are fewer than two issuances. The history never states
    a renewal mode: it is evidence only.
 4. **Source depth.** When the source returns only unexpired certificates (Cert
    Spotter), the history says so instead of presenting the depth as unknown:
