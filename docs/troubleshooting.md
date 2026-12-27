@@ -49,7 +49,9 @@ Two pairs matter most in practice:
   `scadenza diff` input that cannot be used (`SCD-0036`)
   ([exit codes, 2](exit-codes.md); [scan options](cli/scan.md#options)).
 - Fix:
-  - `SCD-0001`: pass a domain without scheme, port, path or wildcard; see
+  - `SCD-0001`: the generic usage diagnostic. Read the message: fix the flag it
+    names (for example a negative `--max-duration`), or, for a domain argument,
+    pass it without scheme, port, path or wildcard; see
     [SCD-0001](diagnostics/SCD-0001.md).
   - `SCD-0021`: use only the documented kinds; `none` alone disables exit 3
     ([SCD-0021](diagnostics/SCD-0021.md)).
@@ -170,7 +172,8 @@ The complete list is in the [diagnostic reference](diagnostics/README.md).
 - `--max-duration` adds no exit code. A run that reaches the limit still writes
   its document with what it collected, and it exits with the code the run would
   have had: 5 under `--strict` or `--min-coverage` when not met, 3 when a
-  blocking finding is present, 0 otherwise. One `SCD-0035` warning goes to
+  blocking finding is present, 0 otherwise; 4 comes first when every requested
+  external source produced no data. One `SCD-0035` warning goes to
   stderr ([exit codes, maximum duration](exit-codes.md#maximum-duration);
   [scan, maximum duration](cli/scan.md#maximum-duration)).
 - An interrupt still wins over the limit: an interrupted run writes no document
