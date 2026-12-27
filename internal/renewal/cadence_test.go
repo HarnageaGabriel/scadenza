@@ -148,3 +148,21 @@ func TestCadenceWindowAndNowAreRespected(t *testing.T) {
 		t.Fatalf("a record after the evaluation instant changed the evidence: %v vs %v", ignored.Evidence, got.Evidence)
 	}
 }
+
+func TestCadenceIgnoresIPSANsWhenMatchingCTNames(t *testing.T) {
+	in := inputAt("2026-01-01T00:00:00Z", "2026-04-01T00:00:00Z", "2026-02-01T00:00:00Z")
+	in.CT = []Issuance{
+		{Names: []string{"example.com"}, NotBefore: at("2025-11-02T00:00:00Z"), Issuer: "CN=Example CA", Fingerprint: "fp1"},
+		{Names: []string{"example.com"}, NotBefore: at("2025-12-02T00:00:00Z"), Issuer: "CN=Example CA", Fingerprint: "fp2"},
+		{Names: []string{"example.com"}, NotBefore: at("2026-01-01T00:00:00Z"), Issuer: "CN=Example CA", Fingerprint: "fp3"},
+		{Names: []string{"example.com"}, NotBefore: at("2026-01-31T00:00:00Z"), Issuer: "CN=Example CA", Fingerprint: "fp4"},
+	}
+	in.Names = []string{"example.com", "192.0.2.10"}
+	if !CadenceAccepted(in) {
+		t.Fatalf("IP SANs blocked cadence inference: %v", in.CT)
+	}
+	in.Names = []string{"192.0.2.10"}
+	if CadenceAccepted(in) {
+		t.Fatalf("a certificate with only IP names inferred automatic")
+	}
+}
