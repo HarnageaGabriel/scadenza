@@ -1,8 +1,7 @@
 # Azure Pipelines
 
-**scadenza 0.1.0 is not released yet.** This pipeline installs the tool from a
-pinned commit; the release archive block at the end applies once 0.1.0 exists.
-The job scans a domain, publishes the JSON report as a pipeline artifact, and
+This pipeline installs scadenza v0.1.0 with `go install`; the release archive
+block at the end is the verified alternative. The job scans a domain, publishes the JSON report as a pipeline artifact, and
 fails on the exit codes that matter. See [CI guides](README.md).
 
 ```yaml
@@ -14,8 +13,6 @@ pool:
   vmImage: ubuntu-latest
 
 variables:
-  # Pin a commit until 0.1.0 is released. Move it forward on purpose.
-  SCADENZA_COMMIT: 4ea3e622a8494b0a63334c7db87cc87c31d51fb0
   SCADENZA_DOMAIN: example.com
 
 steps:
@@ -24,7 +21,7 @@ steps:
       version: '1.26.12'
   - script: |
       set -euo pipefail
-      go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@"$SCADENZA_COMMIT"
+      go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@v0.1.0
       rc=0
       scadenza scan --domain "$SCADENZA_DOMAIN" --format json \
         --fail-on live_only,not-compliant-at-issuance \
@@ -92,7 +89,7 @@ steps:
       addSpnToEnvironment: true
       inlineScript: |
         set -euo pipefail
-        go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@"$SCADENZA_COMMIT"
+        go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@v0.1.0
         scadenza scan --domain "$SCADENZA_DOMAIN" \
           --azure-keyvault https://prod.vault.azure.net \
           --format json --strict --min-coverage 90 > scadenza.json
@@ -111,7 +108,7 @@ The token is short-lived and scadenza never prints it. A vault that rejects the
 request is reported as `SCD-0030` (unauthorized), `SCD-0031` (forbidden),
 `SCD-0032` (unreachable) or `SCD-0033` (one certificate skipped).
 
-## When 0.1.0 exists
+## Verified release archive
 
 This step replaces the `go install` line. It verifies the release archive with
 `scripts/verify-release.sh`, which checks the cosign signature over

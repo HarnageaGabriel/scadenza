@@ -4,6 +4,20 @@ All notable changes are listed here. Format: Keep a Changelog.
 
 ## Unreleased
 
+### Details
+
+- Add the `scadenza diff` foundation (ADR 0012, Part A): the
+  `docs/schema/diff-v1.schema.json` contract for `scadenza.diff/v1` and the pure
+  `internal/diff` package, which compares two `scadenza.scan/v1` documents by
+  certificate fingerprint and finding key, reports coverage changes, and
+  derives the closed regression list (`new-finding`, `renewal-mode`,
+  `renewal-health`, `manual-certificate-added`); add the `scadenza diff
+  OLD.json NEW.json` command that renders the diff as table or JSON and
+  supports `--format` and `--fail-on-regression`, documented in
+  `docs/cli/diff.md`.
+
+## 0.1.0 - 2026-12-26
+
 ### Highlights for 0.1.0
 
 - **Inventory sources.** Certificate Transparency through Cert Spotter, with
