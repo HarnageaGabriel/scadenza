@@ -75,7 +75,7 @@ No configuration and no account needed:
 Rendered from output captured on 2026-12-13 by `tools/branding/demo.py`.
 
 ```sh
-go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@v0.2.0
+go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@v0.3.0
 scadenza scan --domain github.com
 ```
 
@@ -197,7 +197,7 @@ Requires Go 1.26.12 or later to build with `go install`. Prebuilt archives and
 how to verify them are in [Install and verify](docs/install.md).
 
 ```sh
-go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@v0.2.0
+go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@v0.3.0
 ```
 
 Common commands:
@@ -252,7 +252,7 @@ The work after 0.1.0 is recorded in [ADR 0010](docs/adr/0010-roadmap-after-0.1.0
 - **M6, 0.1.0.** The release machinery is in place: draft GitHub Releases
   with GoReleaser binaries for Linux, macOS and Windows, `checksums.txt`,
   keyless signatures and build provenance, nightly fuzzing and DCO
-  enforcement. 0.1.0 was released on 2026-12-27; each release starts as a draft
+  enforcement. 0.1.0 was released on 2026-12-26; each release starts as a draft
   and is published after review.
   The Homebrew tap is still pending [ADR 0009](docs/adr/0009-distribution.md).
 

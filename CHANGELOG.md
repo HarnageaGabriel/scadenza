@@ -4,6 +4,14 @@ All notable changes are listed here. Format: Keep a Changelog.
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-27
+
+### Highlights
+
+- **History.** `scadenza history DOMAIN` shows a domain's renewal history per
+  exact SAN set from Certificate Transparency. It is evidence only: nothing is
+  stored, and it never states a renewal mode (ADR 0014, `scadenza.history/v1`).
+
 ### Details
 
 - Add the renewal history foundation (ADR 0014, Part A): the
