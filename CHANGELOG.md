@@ -6,6 +6,8 @@ All notable changes are listed here. Format: Keep a Changelog.
 
 ### Details
 
+- Report the historical domain validation reuse limit as 825 days, not 398, for certificates issued before 2021-10-01.
+- Add a troubleshooting page, check the CI guides against the vendors' documentation and drop `pki.goog`, which is a CAA identity, from the public ACME directory hosts.
 - Report the real `lifetime_days` and limit verdict for certificates valid longer than about 292 years instead of a saturated value.
 - Report DNS and IP subject alternative names from TLS probes, Kubernetes, and Azure Key Vault, including IP SANs as canonical addresses, and fall back to the subject common name only when the certificate has no SAN extension. cert-manager `ipAddresses` are compared in canonical form, and IP names are ignored when the renewal cadence is compared with Certificate Transparency.
 - Make inventory correlation and renewal classification scale linearly: 10,000 certificates take under 0.2 s instead of 30 s in the correlation benchmark, with no change in output.

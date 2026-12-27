@@ -175,7 +175,7 @@ finding, not a diagnostic.
   default is used and recorded as the evidence fact `duration-source=default`.
   The known ACME directory hosts are Let's Encrypt
   (`acme-v02.api.letsencrypt.org`), ZeroSSL (`acme.zerossl.com`), Google Trust
-  Services (`dv.acme-v02.api.pki.goog`, `pki.goog`), and Buypass
+  Services (`dv.acme-v02.api.pki.goog`), and Buypass
   (`api.buypass.com`). An unknown ACME server produces no finding, only evidence.
 - `renewal-degraded` - `renewal.health` is `degraded`.
 - `manual-renewal-after-limit` - a manual certificate's `notAfter` falls after
@@ -236,7 +236,7 @@ Baseline Requirements). Renewal-specific facts come from:
   before 2026-03-15, 200 days from 2026-03-15, 100 days from 2027-03-15 and
   10 days from 2029-03-15, and allows subject identity information to be
   reused for 398 days from 2026-03-15. The 825-day validity step from
-  2018-03-01 is confirmed by the BR change history in section 1.2.1.
+  2018-03-01 is confirmed by the BR relevant-dates table in section 1.2.2.
 - Let's Encrypt, `https://letsencrypt.org/2025/12/02/from-90-to-45`: the default
   profile is 90 days, 64 days from 2027-02-10, and 45 days from 2028-02-16,
   and the `tlsserver` profile issues 45-day certificates from 2026-05-13. Let's
@@ -245,10 +245,11 @@ Baseline Requirements). Renewal-specific facts come from:
   2026-10-20; they are announced dates and Let's Encrypt may still change
   them, so a risk detail names the announcement they come from.
 
-**VERIFY:** the 1186-day (39 months) validity figure and the 2020-09-01 start
-of the 398-day limit come from historical BR versions that 2.3.1 no longer
-contains and must be confirmed against those versions. The public ACME
-directory hosts of the other CAs carry the same `VERIFY` marker in the code.
+The 1186-day (39 months) figure and the 2020-09-01 start of the 398-day limit
+were checked on 2026-12-27 against BR 2.0.8 (section 1.2.2 and section 6.3.2);
+see the comment in `internal/policy/policy.go`. Dates before 2015-04-01 are not
+modeled. The public ACME directory hosts were checked against each CA's own
+documentation (see `internal/renewal/renewal.go`).
 
 scadenza reads only fields it already reads from the cluster: `spec.duration`,
 `spec.renewBefore`, `spec.renewBeforePercentage`, `spec.dnsNames`,

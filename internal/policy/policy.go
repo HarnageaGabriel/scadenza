@@ -18,15 +18,18 @@ import "time"
 // 2027-03-15 and 10 days from 2029-03-15, and allows subject identity
 // information to be reused for 398 days from 2026-03-15.
 //
-// Certificate validity before 2026 follows the BR section 6.3.2 history of
-// the earlier versions: 39 months (modeled as 1186 days) through 2018-02-28,
-// 825 days through 2020-08-31, then 398 days through 2026-03-14. The 825-day
-// step from 2018-03-01 is confirmed by the BR change history in section
-// 1.2.1.
+// Validity before 2026, checked on 2026-12-27 against BR 2.0.8 (CA/Browser
+// Forum, 2024, https://cabforum.org/working-groups/server/baseline-requirements/documents/CA-Browser-Forum-TLS-BR-2.0.8-redlined.pdf):
+//   - section 1.2.2 (Relevant Dates): 39 months from 2015-04-01; 825 days from
+//     2018-03-01 (ballot 193, https://cabforum.org/2017/03/17/ballot-193-825-day-certificate-lifetimes/);
+//     398 days from 2020-09-01 (section 6.3.2, the "SHOULD NOT > 397, MUST NOT >
+//     398" text). The 2020-09-01 date is also in ballot SC31
+//     (github.com/cabforum/servercert/pull/195).
+//   - 39 months is modeled as 1186 days, a calendar approximation. The table has
+//     no entry before 2015-04-01, so earlier dates also get 1186; the limit that
+//     applied before 2015-04-01 is not modeled.
 //
-// VERIFY: the 1186-day figure and the 2020-09-01 start of the 398-day
-// validity limit come from historical BR versions that 2.3.1 no longer
-// contains; confirm both against those versions.
+// The 2026-2029 steps are sourced in the BR 2.3.1 paragraph above.
 var (
 	// Effective200Days is when the 200/200-day limits take effect.
 	Effective200Days = time.Date(2026, 3, 15, 0, 0, 0, 0, time.UTC)
@@ -48,9 +51,11 @@ var schedule = []struct {
 	effective time.Time
 	limits    Limits
 }{
-	{time.Time{}, Limits{MaxValidityDays: 1186, DCVReuseDays: 398}},
-	{time.Date(2018, 3, 1, 0, 0, 0, 0, time.UTC), Limits{MaxValidityDays: 825, DCVReuseDays: 398}},
-	{time.Date(2020, 9, 1, 0, 0, 0, 0, time.UTC), Limits{MaxValidityDays: 398, DCVReuseDays: 398}},
+	{time.Time{}, Limits{MaxValidityDays: 1186, DCVReuseDays: 825}},
+	{time.Date(2018, 3, 1, 0, 0, 0, 0, time.UTC), Limits{MaxValidityDays: 825, DCVReuseDays: 825}},
+	{time.Date(2020, 9, 1, 0, 0, 0, 0, time.UTC), Limits{MaxValidityDays: 398, DCVReuseDays: 825}},
+	// Ballot SC42: DCV reuse drops from 825 to 398 days.
+	{time.Date(2021, 10, 1, 0, 0, 0, 0, time.UTC), Limits{MaxValidityDays: 398, DCVReuseDays: 398}},
 	{Effective200Days, Limits{MaxValidityDays: 200, DCVReuseDays: 200}},
 	{Effective100Days, Limits{MaxValidityDays: 100, DCVReuseDays: 100}},
 	{Effective47Days, Limits{MaxValidityDays: 47, DCVReuseDays: 10}},

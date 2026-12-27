@@ -170,13 +170,17 @@ var letsEncryptSteps = []struct {
 // unknown ACME server is reported as evidence and produces no finding, because
 // a private CA may legitimately issue a longer lifetime.
 //
-// VERIFY: these directory hosts against each CA's current documentation before
-// extending the table.
+// Hosts checked on 2026-12-27 against each CA's own page: Let's Encrypt, "ACME
+// Protocol Updates" (letsencrypt.org/docs/acme-protocol-updates); ZeroSSL, "ACME
+// Documentation" (zerossl.com/documentation/acme, server
+// https://acme.zerossl.com/v2/DV90); Google Trust Services, "Automate Public
+// Certificate Lifecycle Management via ACME Client API" (cloud.google.com blog);
+// Buypass, "Buypass Go SSL - Technical information" (buypass.no). pki.goog is a
+// CAA identity, not a directory host, so it is not listed.
 var publicACMECA = map[string]string{
 	LetsEncryptDirectoryHost:   "Let's Encrypt",
 	"acme.zerossl.com":         "ZeroSSL",
 	"dv.acme-v02.api.pki.goog": "Google Trust Services",
-	"pki.goog":                 "Google Trust Services",
 	"api.buypass.com":          "Buypass",
 }
 

@@ -37,8 +37,8 @@ part of the inventory must not look like a clean result.
    gives the same output and you can evaluate against a future date.
    `verdict_100d` stays as a readiness signal and is never presented as
    compliance.
-5. **Renewal is two fields, always with evidence.** `renewal_mode` is
-   `automatic`, `manual` or `unknown`. `renewal_health` is `configured`,
+5. **Renewal is two fields, always with evidence.** `renewal.mode` is
+   `automatic`, `manual` or `unknown`. `renewal.health` is `configured`,
    `healthy`, `degraded` or `unknown`. Each value carries the evidence it is
    based on (`Ready` condition, `renewalTime`, issuer type, `duration` and
    `renewBefore`, Key Vault lifetime actions). Missing evidence gives
@@ -48,9 +48,9 @@ part of the inventory must not look like a clean result.
    short lifetimes are findings: a fixed `renewBefore` too close to the
    duration, a `duration` over 100 days with a public issuer, or a Key Vault
    validity above the maximum. Let's Encrypt moves to 64-day certificates on
-   2027-02-10 and to 45-day certificates on 2028-02-16, and recommends renewing
-   at about two-thirds of the lifetime (VERIFY against letsencrypt.org before
-   encoding).
+    2027-02-10 and to 45-day certificates on 2028-02-16 (announced 2025-12-02,
+    confirmed against https://letsencrypt.org/2025/12/02/from-90-to-45 on
+    2026-10-20), and recommends renewing at about two-thirds of the lifetime.
 7. **Correlation states its strength.** Every certificate carries a
    `correlation_method` of `sha256`, `issuer_serial` or `unresolved`.
 8. **Kubernetes without Secrets by default.** `--kube` reads only cert-manager

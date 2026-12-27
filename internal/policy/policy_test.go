@@ -15,11 +15,11 @@ func TestLimitsAreDated(t *testing.T) {
 		instant string
 		want    Limits
 	}{
-		{"pre-2018", "2017-06-01T00:00:00Z", Limits{1186, 398}},
-		{"last second before 2018 step", "2018-02-28T23:59:59Z", Limits{1186, 398}},
-		{"2018 step", "2018-03-01T00:00:00Z", Limits{825, 398}},
-		{"last second before 2020 step", "2020-08-31T23:59:59Z", Limits{825, 398}},
-		{"2020 step", "2020-09-01T00:00:00Z", Limits{398, 398}},
+		{"pre-2018", "2017-06-01T00:00:00Z", Limits{1186, 825}},
+		{"last second before 2018 step", "2018-02-28T23:59:59Z", Limits{1186, 825}},
+		{"2018 step", "2018-03-01T00:00:00Z", Limits{825, 825}},
+		{"last second before 2020 step", "2020-08-31T23:59:59Z", Limits{825, 825}},
+		{"2020 step", "2020-09-01T00:00:00Z", Limits{398, 825}},
 		{"pre-2026", "2025-06-01T00:00:00Z", Limits{398, 398}},
 		{"just before 2026 step", "2026-03-14T23:59:59Z", Limits{398, 398}},
 		{"2026 step", "2026-03-15T00:00:00Z", Limits{200, 200}},
