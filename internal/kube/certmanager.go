@@ -200,7 +200,7 @@ func certificateFact(object *unstructured.Unstructured, index issuerIndex) (mana
 	ready, reason := readyCondition(status)
 	notBeforeValue := stringKey(status, "notBefore")
 	notAfterValue := stringKey(status, "notAfter")
-	names := nestedStrings(spec, "dnsNames")
+	names := append(nestedStrings(spec, "dnsNames"), nestedStrings(spec, "ipAddresses")...)
 	return managerFact{
 		namespace:  namespace,
 		name:       name,

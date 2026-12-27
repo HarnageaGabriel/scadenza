@@ -6,7 +6,7 @@ All notable changes are listed here. Format: Keep a Changelog.
 
 ### Details
 
-- Report DNS and IP subject alternative names from TLS probes, including IP SANs as canonical addresses, and fall back to the subject common name only when the certificate has no SAN extension.
+- Report DNS and IP subject alternative names from TLS probes, Kubernetes, and Azure Key Vault, including IP SANs as canonical addresses, and fall back to the subject common name only when the certificate has no SAN extension.
 - Append `(HTTP <status>)` or `(timeout)` to the `SCD-0002` stderr line when a Certificate Transparency source is unavailable, leaving JSON output and exit codes unchanged.
 - Document in the `SCD-0002` diagnostic page that the stderr suffix is an HTTP status or timeout, including 403 from Cert Spotter on public suffixes and 502 from crt.sh on very large domains.
 
