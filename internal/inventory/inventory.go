@@ -855,7 +855,8 @@ func newCTIssuanceIndex(records []ct.Certificate) *ctIssuanceIndex {
 			Serial:      record.Serial,
 		})
 		for name := range seen {
-			index.byName[name] = append(index.byName[name], position)
+			key := renewal.NormalizeName(name)
+			index.byName[key] = append(index.byName[key], position)
 		}
 	}
 	return index
@@ -864,7 +865,7 @@ func newCTIssuanceIndex(records []ct.Certificate) *ctIssuanceIndex {
 func (index *ctIssuanceIndex) forNames(names []string) []renewal.Issuance {
 	positions := []int{}
 	for _, name := range names {
-		positions = append(positions, index.byName[name]...)
+		positions = append(positions, index.byName[renewal.NormalizeName(name)]...)
 	}
 	sort.Ints(positions)
 	result := make([]renewal.Issuance, 0, len(positions))
