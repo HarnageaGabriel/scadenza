@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/HarnageaGabriel/scadenza/docs/schema/history-v1.schema.json",
+  "title": "scadenza renewal history output v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "generated_at", "domain", "source_depth", "sources_used", "groups", "truncated", "diagnostics"],
+  "properties": {
+    "schema_version": {"const": "scadenza.history/v1"},
+    "generated_at": {"type": "string", "format": "date-time"},
+    "domain": {"type": "string"},
+    "source_depth": {"enum": ["unexpired-only", "includes-expired"]},
+    "sources_used": {"type": "array", "items": {"enum": ["certspotter", "crtsh"]}},
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["names", "issuers", "renewals", "first_not_before", "last_not_before", "current_lifetime_days", "intervals_days", "median_interval_days"],
+        "properties": {
+          "names": {"type": "array", "items": {"type": "string", "minLength": 1}},
+          "issuers": {"type": "array", "items": {"type": "string", "minLength": 1}},
+          "renewals": {"type": "integer", "minimum": 1},
+          "first_not_before": {"type": "string", "format": "date-time"},
+          "last_not_before": {"type": "string", "format": "date-time"},
+          "current_lifetime_days": {"type": "integer", "minimum": 0},
+          "intervals_days": {"type": "array", "items": {"type": "integer", "minimum": 0}},
+          "median_interval_days": {"type": "integer", "minimum": 0},
+          "regular": {"type": "boolean"}
+        }
+      }
+    },
+    "truncated": {"type": "boolean"},
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "slug", "severity", "summary", "explanation", "remediation"],
+        "properties": {
+          "code": {"type": "string", "pattern": "^SCD-[0-9]{4}$"},
+          "slug": {"type": "string", "minLength": 1},
+          "severity": {"enum": ["error", "warning", "info"]},
+          "summary": {"type": "string", "minLength": 1},
+          "explanation": {"type": "string", "minLength": 1},
+          "remediation": {"type": "string", "minLength": 1}
+        }
+      }
+    }
+  }
+}
