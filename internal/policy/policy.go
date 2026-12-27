@@ -106,8 +106,7 @@ func Assess(notBefore, notAfter time.Time) Assessment {
 		return Assessment{}
 	}
 	maxAtIssuance := MaxValidityAt(notBefore)
-	lifetime := notAfter.Sub(notBefore)
-	compliant := lifetime <= time.Duration(maxAtIssuance)*24*time.Hour
+	compliant := withinDays(notBefore, notAfter, maxAtIssuance)
 
 	assessment := Assessment{
 		MaxValidityAtIssuanceDays: maxAtIssuance,
@@ -118,7 +117,25 @@ func Assess(notBefore, notAfter time.Time) Assessment {
 	if effective, limits, ok := NextStepAfter(notBefore); ok {
 		assessment.NextLimitDays = limits.MaxValidityDays
 		assessment.NextLimitEffective = effective.UTC().Format(time.RFC3339)
-		assessment.FitsNextLimit = lifetime <= time.Duration(limits.MaxValidityDays)*24*time.Hour
+		assessment.FitsNextLimit = withinDays(notBefore, notAfter, limits.MaxValidityDays)
 	}
 	return assessment
+}
+
+// withinDays reports whether notAfter is at most days after notBefore without
+// subtracting the certificate dates, so long lifetimes cannot saturate
+// time.Duration.
+func withinDays(notBefore, notAfter time.Time, days int) bool {
+	return !notAfter.After(notBefore.Add(time.Duration(days) * 24 * time.Hour))
+}
+
+// LifetimeDays returns the complete 24-hour periods between notBefore and
+// notAfter. It uses Unix seconds so a lifetime longer than time.Duration can
+// represent does not saturate.
+func LifetimeDays(notBefore, notAfter time.Time) int {
+	seconds := notAfter.Unix() - notBefore.Unix()
+	if notAfter.Nanosecond() < notBefore.Nanosecond() {
+		seconds--
+	}
+	return int(seconds / (24 * 60 * 60))
 }

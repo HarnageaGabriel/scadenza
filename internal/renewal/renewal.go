@@ -670,7 +670,11 @@ func inferAutomaticFromCadence(in Input) []Evidence {
 	if !ok || median <= 0 {
 		return nil
 	}
-	lifetimeDays := int(math.Round(lifetime.Hours() / 24))
+	lifetimeSeconds := in.NotAfter.Unix() - in.NotBefore.Unix()
+	if in.NotAfter.Nanosecond() < in.NotBefore.Nanosecond() {
+		lifetimeSeconds--
+	}
+	lifetimeDays := int(math.Round(float64(lifetimeSeconds) / (24 * 60 * 60)))
 	return []Evidence{
 		{Source: SourceCT, Fact: FactCTCadenceIssuances, Value: strconv.Itoa(len(instants))},
 		{Source: SourceCT, Fact: FactCTCadenceMedianIntervalDays, Value: strconv.Itoa(median)},
