@@ -4,6 +4,10 @@ All notable changes are listed here. Format: Keep a Changelog.
 
 ## Unreleased
 
+### Details
+
+- Append `(HTTP <status>)` or `(timeout)` to the `SCD-0002` stderr line when a Certificate Transparency source is unavailable, leaving JSON output and exit codes unchanged.
+
 ## 0.3.1 - 2026-12-27
 
 ### Highlights

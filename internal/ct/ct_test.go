@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -132,6 +133,73 @@ func TestSourceErrors(t *testing.T) {
 	}
 	if Kind(errors.New("plain")) != Unavailable {
 		t.Fatal("plain error classification")
+	}
+}
+
+func TestSourceErrorReason(t *testing.T) {
+	statusServer := func(status int) *httptest.Server {
+		return httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+			writer.WriteHeader(status)
+		}))
+	}
+	client := func(httpClient *http.Client) *httpx.Client {
+		if httpClient == nil {
+			httpClient = http.DefaultClient
+		}
+		return &httpx.Client{HTTP: httpClient, MaxAttempts: 1, Sleep: func(context.Context, time.Duration) error { return nil }}
+	}
+	sources := []struct {
+		name  string
+		build func(*httpx.Client, string) Source
+	}{
+		{name: "certspotter", build: func(c *httpx.Client, url string) Source { return &CertSpotter{Client: c, URL: url} }},
+		{name: "crtsh", build: func(c *httpx.Client, url string) Source { return &CrtSH{Client: c, URL: url} }},
+	}
+	for _, source := range sources {
+		for _, status := range []int{http.StatusForbidden, http.StatusBadGateway} {
+			t.Run(source.name+"/status-"+strconv.Itoa(status), func(t *testing.T) {
+				server := statusServer(status)
+				defer server.Close()
+				_, err := source.build(client(nil), server.URL).Search(context.Background(), Query{Domain: "example.com", IncludeExpired: true})
+				var sourceErr *SourceError
+				if !errors.As(err, &sourceErr) || sourceErr.Kind != Unavailable || sourceErr.Status != status || sourceErr.Timeout {
+					t.Fatalf("error = %#v, want unavailable status %d", err, status)
+				}
+			})
+		}
+		t.Run(source.name+"/timeout", func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) { <-request.Context().Done() }))
+			defer server.Close()
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
+			defer cancel()
+			_, err := source.build(client(nil), server.URL).Search(ctx, Query{Domain: "example.com", IncludeExpired: true})
+			var sourceErr *SourceError
+			if !errors.As(err, &sourceErr) || !sourceErr.Timeout || sourceErr.Status != 0 {
+				t.Fatalf("error = %#v, want timeout", err)
+			}
+		})
+		t.Run(source.name+"/canceled", func(t *testing.T) {
+			started := make(chan struct{}, 1)
+			server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
+				select {
+				case started <- struct{}{}:
+				default:
+				}
+				<-request.Context().Done()
+			}))
+			defer server.Close()
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			go func() {
+				<-started
+				cancel()
+			}()
+			_, err := source.build(client(nil), server.URL).Search(ctx, Query{Domain: "example.com", IncludeExpired: true})
+			var sourceErr *SourceError
+			if !errors.As(err, &sourceErr) || sourceErr.Timeout || sourceErr.Status != 0 {
+				t.Fatalf("error = %#v, want no reason", err)
+			}
+		})
 	}
 }
 

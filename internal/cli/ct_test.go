@@ -16,6 +16,7 @@ import (
 	"github.com/HarnageaGabriel/scadenza/internal/clock"
 	"github.com/HarnageaGabriel/scadenza/internal/ct"
 	"github.com/HarnageaGabriel/scadenza/internal/httpx"
+	"github.com/HarnageaGabriel/scadenza/internal/tlsprobe"
 )
 
 const (
@@ -182,4 +183,70 @@ type failingSource struct{}
 func (failingSource) Name() string { return "certspotter" }
 func (failingSource) Search(context.Context, ct.Query) ([]ct.Certificate, error) {
 	return nil, errors.New("down")
+}
+
+func TestCTUnavailableReason(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if strings.HasPrefix(request.URL.Path, "/cert") {
+			writer.WriteHeader(http.StatusForbidden)
+			return
+		}
+		writer.WriteHeader(http.StatusBadGateway)
+	}))
+	defer server.Close()
+	var stdout, stderr bytes.Buffer
+	code := execute(context.Background(), []string{"ct", "example.com", "--format", "json"}, &stdout, &stderr, testCTDependencies(server.URL+"/cert", server.URL+"/crt"))
+	if code != ExitSourceUnavailable {
+		t.Fatalf("exit = %d; stderr=%s", code, stderr.String())
+	}
+	for _, want := range []string{
+		"SCD-0002 [error] Certificate Transparency source is unavailable: certspotter (HTTP 403)",
+		"SCD-0002 [error] Certificate Transparency source is unavailable: crtsh (HTTP 502)",
+	} {
+		if strings.Count(stderr.String(), want+"\n") != 1 {
+			t.Fatalf("stderr missing %q once: %s", want, stderr.String())
+		}
+	}
+	if stdout.Len() != 0 {
+		t.Fatalf("failed ct wrote stdout: %s", stdout.String())
+	}
+
+	for _, test := range []struct {
+		name     string
+		err      error
+		want     string
+		unwanted string
+	}{
+		{name: "timeout", err: &ct.SourceError{Kind: ct.Unavailable, Source: "certspotter", Err: context.DeadlineExceeded, Timeout: true}, want: "unavailable: certspotter (timeout)"},
+		{name: "canceled", err: &ct.SourceError{Kind: ct.Unavailable, Source: "certspotter", Err: context.Canceled}, want: "unavailable: certspotter\n", unwanted: "(HTTP"},
+		{name: "plain", err: errors.New("down"), want: "unavailable: certspotter\n", unwanted: "(timeout)"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			dependencies := ctDependencies{clock: clock.Fixed{}, sources: map[string]ct.Source{"certspotter": &fakeCTSource{name: "certspotter", err: test.err}}}
+			var out, errOut bytes.Buffer
+			code := execute(context.Background(), []string{"ct", "example.com", "--source", "certspotter", "--format", "json"}, &out, &errOut, dependencies)
+			if code != ExitSourceUnavailable || !strings.Contains(errOut.String(), test.want) {
+				t.Fatalf("exit=%d stderr=%s", code, errOut.String())
+			}
+			if test.unwanted != "" && strings.Contains(errOut.String(), test.unwanted) {
+				t.Fatalf("stderr has unwanted reason: %s", errOut.String())
+			}
+		})
+	}
+}
+
+func TestScanUnavailableReasonKeepsJSON(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.WriteHeader(http.StatusBadGateway)
+	}))
+	defer server.Close()
+	prober := &tlsprobe.Prober{Timeout: time.Second, Clock: clock.Fixed{Time: testNowScan}, Resolver: loopbackResolver{}}
+	var stdout, stderr bytes.Buffer
+	code := execute(context.Background(), []string{"scan", "--domain", "example.com", "--host", "127.0.0.1:1", "--format", "json"}, &stdout, &stderr, scanDependencies(server.URL, prober))
+	if code != ExitSourceUnavailable || strings.Count(stderr.String(), "(HTTP 502)") != 2 {
+		t.Fatalf("exit=%d stderr=%s", code, stderr.String())
+	}
+	if strings.Contains(stdout.String(), "(HTTP 502)") || !strings.Contains(stdout.String(), `"code":"SCD-0002"`) {
+		t.Fatalf("JSON diagnostics changed: %s", stdout.String())
+	}
 }

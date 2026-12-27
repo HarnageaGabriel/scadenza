@@ -363,7 +363,7 @@ func newScanCommand(stdout, stderr io.Writer, dependencies ctDependencies, state
 							cutShort.sources[name] = true
 						} else {
 							diagnostics.add(code, name)
-							emitDiagnostic(stderr, code, name)
+							emitDiagnostic(stderr, code, sourceDiagnosticDetail(searchErr, name))
 							emitCertSpotterRateLimitHint(stderr, code, name, &rateLimitHinted)
 						}
 						failed = append(failed, name)

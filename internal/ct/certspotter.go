@@ -129,11 +129,11 @@ func (s *CertSpotter) fetch(ctx context.Context, query Query, after string) ([]b
 			if errors.Is(err, httpx.ErrBodyTooLarge) {
 				return nil, malformed(s.Name(), fmt.Errorf("oversized certspotter response: %w", err))
 			}
-			return nil, unavailable(s.Name(), err)
+			return nil, unavailableError(s.Name(), err)
 		}
 		if status != http.StatusTooManyRequests && !bytesContainRateLimited(body) {
 			if status < 200 || status >= 300 {
-				return nil, unavailable(s.Name(), fmt.Errorf("HTTP status %d", status))
+				return nil, &SourceError{Kind: Unavailable, Source: s.Name(), Err: fmt.Errorf("HTTP status %d", status), Status: status}
 			}
 			return body, nil
 		}
@@ -142,7 +142,7 @@ func (s *CertSpotter) fetch(ctx context.Context, query Query, after string) ([]b
 		}
 		if delay := s.Client.RetryDelay(headers); delay > 0 {
 			if err := s.Client.Sleep(ctx, delay); err != nil {
-				return nil, unavailable(s.Name(), err)
+				return nil, unavailableError(s.Name(), err)
 			}
 		}
 	}
@@ -199,6 +199,13 @@ func bytesContainRateLimited(data []byte) bool {
 
 func unavailable(source string, err error) error {
 	return &SourceError{Kind: Unavailable, Source: source, Err: err}
+}
+
+func unavailableError(source string, err error) error {
+	if errors.Is(err, context.Canceled) {
+		return unavailable(source, err)
+	}
+	return &SourceError{Kind: Unavailable, Source: source, Err: err, Timeout: isTimeout(err)}
 }
 
 func malformed(source string, err error) error {
