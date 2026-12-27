@@ -98,7 +98,7 @@ carries a `coverage` object, so a partial scan never looks clean.
 Pin scadenza to a version or a commit, never to a branch:
 
 ```sh
-go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@v0.1.0
+go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@v0.2.0
 ```
 
 To trust a commit instead, pin the `main` commit you want to trust. Move the
@@ -108,6 +108,6 @@ build image must provide it or let the Go toolchain download it
 whatever the branch points to at run time.
 
 To use the verified release archive instead, install it and check it with
-`scripts/verify-release.sh v0.1.0`; see [install](../install.md) and
+`scripts/verify-release.sh v0.2.0`; see [install](../install.md) and
 the release block in [GitLab CI](gitlab-ci.md) and
 [Azure Pipelines](azure-pipelines.md).

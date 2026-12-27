@@ -4,6 +4,17 @@ All notable changes are listed here. Format: Keep a Changelog.
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-27
+
+### Highlights
+
+- **Diff.** `scadenza diff OLD.json NEW.json` compares two `scadenza.scan/v1`
+  documents and reports regressions, with `--fail-on-regression` for CI
+  (ADR 0012, `scadenza.diff/v1`).
+- **Dependency updates.** Azure SDK `azcertificates` 1.6.0, `golang.org/x/net`
+  0.65.0, the Kubernetes client 0.37.4, and the CodeQL action 4.39.6.
+- **No SARIF.** ADR 0013 records that scadenza does not emit SARIF.
+
 ### Details
 
 - Add the `scadenza diff` foundation (ADR 0012, Part A): the
