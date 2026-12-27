@@ -41,7 +41,7 @@ jobs:
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           distribution: goreleaser
-          version: '~> v2'
+          version: 'v2.20.7'
           # sign is skipped because keyless signing needs an OIDC identity and a
           # public transparency log entry; the SBOM generation runs for real.
           args: release --snapshot --clean --skip=sign,publish
@@ -77,6 +77,10 @@ jobs:
             fi
             if ! jq -e '.spdxVersion' "${sbom}" > /dev/null; then
               echo "${sbom} is not a valid SPDX JSON document" >&2
+              exit 1
+            fi
+            if [ "$(awk -v f="${sbom}" '$2 == f {n++} END {print n+0}' checksums.txt)" -ne 1 ]; then
+              echo "checksums.txt does not list ${sbom} exactly once" >&2
               exit 1
             fi
           done
