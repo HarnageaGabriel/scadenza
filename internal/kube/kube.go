@@ -67,6 +67,9 @@ const (
 // defaultLimit is the list/continue page size.
 const defaultLimit = 500
 
+// maxListPages bounds one paginated list against a misbehaving API server.
+const maxListPages = 1000
+
 // tlsSecretFieldSelector asks the API server for TLS secrets only.
 const tlsSecretFieldSelector = "type=kubernetes.io/tls" //nolint:gosec // G101: a Kubernetes field selector, not a credential.
 
@@ -489,13 +492,17 @@ func (s *Scanner) signals(namespace, object string, labels, annotations map[stri
 // observations, and emits entries for unmatched sources.
 func attachFacts(parsed []secretCertificate, metadataOnly []metadataSecret, facts []managerFact) []Certificate {
 	result := make([]Certificate, 0, len(parsed)+len(metadataOnly)+len(facts))
+	type factKey struct{ namespace, secretName string }
+	factsBySecret := make(map[factKey][]int, len(facts))
+	for index, fact := range facts {
+		key := factKey{fact.namespace, fact.secretName}
+		factsBySecret[key] = append(factsBySecret[key], index)
+	}
 	matched := make([]bool, len(facts))
 	for _, entry := range parsed {
 		certificate := entry.certificate
-		for index, fact := range facts {
-			if fact.namespace != entry.namespace || fact.secretName != entry.secretName {
-				continue
-			}
+		for _, index := range factsBySecret[factKey{entry.namespace, entry.secretName}] {
+			fact := facts[index]
 			matched[index] = true
 			certificate.Observations = append(certificate.Observations, fact.observation)
 			certificate.Owners = mergeOwners(certificate.Owners, fact.owners)
@@ -504,6 +511,7 @@ func attachFacts(parsed []secretCertificate, metadataOnly []metadataSecret, fact
 		certificate.Owners = sortOwners(certificate.Owners)
 		result = append(result, certificate)
 	}
+	resultByFact := make(map[string]int, len(facts))
 	for index, fact := range facts {
 		if matched[index] {
 			continue
@@ -511,21 +519,21 @@ func attachFacts(parsed []secretCertificate, metadataOnly []metadataSecret, fact
 		certificate := fact.certificate
 		certificate.Owners = sortOwners(fact.owners)
 		certificate.Observations = []Observation{fact.observation}
+		key := "cert-manager/" + fact.namespace + "/" + fact.name
+		if _, exists := resultByFact[key]; !exists {
+			resultByFact[key] = len(result)
+		}
 		result = append(result, certificate)
 	}
 	for _, entry := range metadataOnly {
-		matchedFact := -1
-		for index, fact := range facts {
-			if fact.namespace == entry.namespace && fact.secretName == entry.secretName {
-				matchedFact = index
-				break
-			}
-		}
-		if matchedFact >= 0 {
-			certificate := resultCertificateForFact(result, facts[matchedFact])
-			if certificate == nil {
+		matchedFacts := factsBySecret[factKey{entry.namespace, entry.secretName}]
+		if len(matchedFacts) > 0 {
+			fact := facts[matchedFacts[0]]
+			index, ok := resultByFact["cert-manager/"+fact.namespace+"/"+fact.name]
+			if !ok {
 				continue
 			}
+			certificate := &result[index]
 			certificate.Observations = append(certificate.Observations, entry.certificate.Observations...)
 			certificate.Owners = mergeOwners(certificate.Owners, entry.certificate.Owners)
 			sortObservations(certificate.Observations)
@@ -535,15 +543,6 @@ func attachFacts(parsed []secretCertificate, metadataOnly []metadataSecret, fact
 		result = append(result, entry.certificate)
 	}
 	return result
-}
-
-func resultCertificateForFact(entries []Certificate, fact managerFact) *Certificate {
-	for index := range entries {
-		if entries[index].DedupKey == "cert-manager/"+fact.namespace+"/"+fact.name {
-			return &entries[index]
-		}
-	}
-	return nil
 }
 
 func mergeOwners(existing, added []owner.Owner) []owner.Owner {
@@ -623,7 +622,13 @@ func (s *Scanner) limit() int64 {
 func paginate[T any](ctx context.Context, limit int64, page func(context.Context, metav1.ListOptions) ([]T, string, error)) iter.Seq2[T, error] {
 	return func(yield func(T, error) bool) {
 		options := metav1.ListOptions{Limit: limit}
-		for {
+		seen := map[string]bool{}
+		for pages := 0; ; pages++ {
+			if pages >= maxListPages {
+				var zero T
+				yield(zero, fmt.Errorf("Kubernetes list exceeded %d pages", maxListPages))
+				return
+			}
 			items, continueToken, err := page(ctx, options)
 			if err != nil {
 				var zero T
@@ -643,6 +648,12 @@ func paginate[T any](ctx context.Context, limit int64, page func(context.Context
 			if continueToken == "" {
 				return
 			}
+			if seen[continueToken] {
+				var zero T
+				yield(zero, errors.New("Kubernetes list repeated a continue token"))
+				return
+			}
+			seen[continueToken] = true
 			if err := ctx.Err(); err != nil {
 				var zero T
 				yield(zero, err)

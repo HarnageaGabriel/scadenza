@@ -219,6 +219,47 @@ func TestSourceContinuesAfterVaultFailure(t *testing.T) {
 	}
 }
 
+func TestSourceBoundsPagination(t *testing.T) {
+	vault := "https://demo.vault.azure.net"
+	repeated := &fakeAPI{pages: map[string]CertificatePage{
+		"":     {NextLink: "loop"},
+		"loop": {NextLink: "loop"},
+	}}
+	source, err := NewSource(repeated, LoadOptions{VaultURLs: []string{vault}, QPS: 100000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	certificates, problems, err := source.Scan(context.Background())
+	if err != nil || len(certificates) != 0 || len(problems) != 1 || !problems[0].VaultUnavailable || problems[0].VaultHost != "demo.vault.azure.net" {
+		t.Fatalf("repeated next link certificates=%v problems=%v err=%v", certificates, problems, err)
+	}
+
+	endless := &endlessPagesAPI{}
+	source, err = NewSource(endless, LoadOptions{VaultURLs: []string{vault}, QPS: 100000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	certificates, problems, err = source.Scan(context.Background())
+	if err != nil || len(certificates) != 0 || len(problems) != 1 || !problems[0].VaultUnavailable || problems[0].VaultHost != "demo.vault.azure.net" || endless.calls != maxVaultPages {
+		t.Fatalf("page cap calls=%d certificates=%v problems=%v err=%v", endless.calls, certificates, problems, err)
+	}
+}
+
+type endlessPagesAPI struct{ calls int }
+
+func (a *endlessPagesAPI) ListCertificateProperties(_ context.Context, _, _ string) (CertificatePage, error) {
+	a.calls++
+	return CertificatePage{NextLink: strings.Repeat("x", a.calls)}, nil
+}
+
+func (a *endlessPagesAPI) GetCertificatePolicy(context.Context, string, string, string) (Policy, error) {
+	return Policy{}, nil
+}
+
+func (a *endlessPagesAPI) GetCertificate(context.Context, string, string, string) (CertificateBundle, error) {
+	return CertificateBundle{}, nil
+}
+
 func TestSourceSkipsBadItemsWithoutFailingVault(t *testing.T) {
 	der := certificateDER(t)
 	vault := "https://demo.vault.azure.net"
