@@ -10,6 +10,7 @@ All notable changes are listed here. Format: Keep a Changelog.
 
 - Append `(HTTP <status>)` or `(timeout)` to the `SCD-0002` stderr line when a Certificate Transparency source is unavailable, leaving JSON output and exit codes unchanged.
 - Document in the `SCD-0002` diagnostic page that the stderr suffix is an HTTP status or timeout, including 403 from Cert Spotter on public suffixes and 502 from crt.sh on very large domains.
+- Stop waiting for the Kubernetes scan on interrupt or `--max-duration`, so a hung kubeconfig exec credential plugin no longer blocks exit; the child plugin process is not killed.
 
 ## 0.3.1 - 2026-12-27
 

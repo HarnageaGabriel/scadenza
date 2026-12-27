@@ -12,6 +12,7 @@ import (
 
 	"github.com/HarnageaGabriel/scadenza/internal/ct"
 	"github.com/HarnageaGabriel/scadenza/internal/inventory"
+	"github.com/HarnageaGabriel/scadenza/internal/kube"
 	"github.com/HarnageaGabriel/scadenza/internal/tlsprobe"
 )
 
@@ -80,6 +81,80 @@ func deadlineLines(stderr string, code string) []string {
 		}
 	}
 	return result
+}
+
+// TestScanStopsWaitingForAHungKubeSource proves that a Kubernetes source that
+// ignores its context, like a hung client-go exec credential plugin, cannot
+// keep the command blocked after an interrupt or the maximum duration.
+func TestScanStopsWaitingForAHungKubeSource(t *testing.T) {
+	t.Run("interrupt", func(t *testing.T) {
+		source := &blockingKubeSource{started: make(chan struct{}, 1), release: make(chan struct{})}
+		defer close(source.release)
+		dependencies := scanKubeDependencies("http://127.0.0.1:1", fakeProber{}, source, nil)
+		ctx, cancel := context.WithCancelCause(context.Background())
+		var stdout, stderr bytes.Buffer
+		done := make(chan int, 1)
+		go func() {
+			done <- execute(ctx, []string{"scan", "--kube", "--format", "json"}, &stdout, &stderr, dependencies)
+		}()
+		<-source.started
+		cancel(ErrInterrupted)
+		select {
+		case code := <-done:
+			if code != ExitInterrupted {
+				t.Fatalf("exit = %d, want %d; stdout=%s stderr=%s", code, ExitInterrupted, stdout.String(), stderr.String())
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("the command stayed blocked on the hung Kubernetes source")
+		}
+		if stdout.Len() != 0 {
+			t.Fatalf("the interrupted run reported a result: %s", stdout.String())
+		}
+		if last := lastLine(stderr.String()); last != interruptedMessage {
+			t.Fatalf("stderr = %q, want the last line %q", stderr.String(), interruptedMessage)
+		}
+	})
+
+	t.Run("max duration", func(t *testing.T) {
+		source := &blockingKubeSource{started: make(chan struct{}, 1), release: make(chan struct{})}
+		defer close(source.release)
+		dependencies := scanKubeDependencies("http://127.0.0.1:1", fakeProber{}, source, nil)
+		var stdout, stderr bytes.Buffer
+		done := make(chan int, 1)
+		go func() {
+			done <- execute(context.Background(), []string{
+				"scan", "--kube", "--max-duration", "50ms", "--format", "json",
+			}, &stdout, &stderr, dependencies)
+		}()
+		<-source.started
+		select {
+		case code := <-done:
+			if code != ExitSourceUnavailable {
+				t.Fatalf("exit = %d, want %d; stdout=%s stderr=%s", code, ExitSourceUnavailable, stdout.String(), stderr.String())
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("the command stayed blocked on the hung Kubernetes source")
+		}
+		if len(deadlineLines(stderr.String(), "SCD-0035")) != 1 {
+			t.Fatalf("stderr did not report the deadline once: %s", stderr.String())
+		}
+		if !strings.Contains(stdout.String(), `"schema_version":"scadenza.scan/v1"`) {
+			t.Fatalf("the run reported no document: %s", stdout.String())
+		}
+	})
+}
+
+// blockingKubeSource ignores its context and blocks until released, like
+// client-go's exec credential plugin, which is started without a context.
+type blockingKubeSource struct {
+	started chan struct{}
+	release chan struct{}
+}
+
+func (source *blockingKubeSource) Scan(context.Context) (kube.Result, error) {
+	notify(source.started)
+	<-source.release
+	return kube.Result{}, nil
 }
 
 // TestScanDeadlineRendersWhatWasCollected proves that a run that reaches its
