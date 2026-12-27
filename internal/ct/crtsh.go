@@ -69,10 +69,11 @@ func (s *CrtSH) fetch(ctx context.Context, query Query, excludeExpired bool) ([]
 		if errors.Is(err, context.Canceled) || errors.Is(ctx.Err(), context.Canceled) {
 			return nil, false, unavailable(s.Name(), err)
 		}
-		return nil, isTimeout(err), unavailable(s.Name(), err)
+		timeout := isTimeout(err)
+		return nil, timeout, &SourceError{Kind: Unavailable, Source: s.Name(), Err: err, Timeout: timeout}
 	}
 	if status < 200 || status >= 300 {
-		return nil, status >= 500 && status <= 599, unavailable(s.Name(), fmt.Errorf("HTTP status %d", status))
+		return nil, status >= 500 && status <= 599, &SourceError{Kind: Unavailable, Source: s.Name(), Err: fmt.Errorf("HTTP status %d", status), Status: status}
 	}
 	result, err := decodeCrtSH(body)
 	if err != nil {

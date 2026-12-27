@@ -82,10 +82,14 @@ const (
 )
 
 // SourceError records a classified backend error without exposing secrets.
+// Status is the non-2xx HTTP status when one caused the failure, and Timeout
+// reports a request deadline or timeout rather than a caller cancellation.
 type SourceError struct {
-	Kind   ErrorKind
-	Source string
-	Err    error
+	Kind    ErrorKind
+	Source  string
+	Err     error
+	Status  int
+	Timeout bool
 }
 
 func (e *SourceError) Error() string { return fmt.Sprintf("%s: %s", e.Source, e.Kind) }

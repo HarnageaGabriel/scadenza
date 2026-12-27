@@ -194,7 +194,7 @@ func searchSources(ctx context.Context, stderr io.Writer, chosen []ct.Source, qu
 		code := sourceErrorCode(err)
 		diagnostic, _ := diag.Lookup(code)
 		diagnostics = append(diagnostics, diagnostic)
-		emitDiagnostic(stderr, code, source.Name())
+		emitDiagnostic(stderr, code, sourceDiagnosticDetail(err, source.Name()))
 		emitCertSpotterRateLimitHint(stderr, code, source.Name(), &rateLimitHinted)
 		if index < len(chosen)-1 {
 			fallback, _ := diag.Lookup("SCD-0007")
@@ -214,6 +214,22 @@ func sourceErrorCode(err error) string {
 	default:
 		return "SCD-0002"
 	}
+}
+
+// sourceDiagnosticDetail appends a fixed reason to an unavailable source name:
+// the HTTP status code or the word timeout. It never includes server text.
+func sourceDiagnosticDetail(err error, source string) string {
+	var sourceErr *ct.SourceError
+	if !errors.As(err, &sourceErr) || sourceErr.Kind != ct.Unavailable {
+		return source
+	}
+	if sourceErr.Status != 0 {
+		return fmt.Sprintf("%s (HTTP %d)", source, sourceErr.Status)
+	}
+	if sourceErr.Timeout {
+		return source + " (timeout)"
+	}
+	return source
 }
 
 func emitDiagnostic(writer io.Writer, code, detail string) {

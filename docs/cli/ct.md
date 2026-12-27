@@ -40,6 +40,6 @@ Cert Spotter pagination requires a non-empty cursor that advances on every page 
 
 When the full crt.sh history query fails with an HTTP 5xx status or a timeout and `--expired` is not set, scadenza retries once with `exclude=expired`. If that retry succeeds, the result carries unexpired certificates only, one `SCD-0037` warning is written to stderr, and the source is reported as partial.
 
-Failures and fallback warnings are written to stderr. When every selected source fails, the command exits 4. Invalid domains or flags exit 2. An interrupted run exits 130 and writes no report: the last line on stderr is `interrupted`, and the diagnostics printed before the interrupt stay. A signal that arrives after the document was written keeps the exit code the results decide.
+Failures and fallback warnings are written to stderr. An unavailable source line (`SCD-0002`) shows `(HTTP <status>)` or `(timeout)` when that reason is known, and JSON output stays unchanged. When every selected source fails, the command exits 4. Invalid domains or flags exit 2. An interrupted run exits 130 and writes no report: the last line on stderr is `interrupted`, and the diagnostics printed before the interrupt stay. A signal that arrives after the document was written keeps the exit code the results decide.
 
 See also [`scadenza scan`](scan.md) and [`scadenza version`](version.md).
