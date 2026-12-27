@@ -18,7 +18,7 @@ func historyDocument(regular *bool) history.Document {
 		SourcesUsed:   []string{"certspotter"},
 		Groups: []history.Group{{
 			Names:               []string{"example.com", "www.example.com"},
-			Issuers:             []string{"CN=Example Root"},
+			Issuers:             []string{"Example Root"},
 			Renewals:            2,
 			FirstNotBefore:      time.Date(2025, 11, 15, 0, 0, 0, 0, time.UTC),
 			LastNotBefore:       time.Date(2026, 1, 14, 0, 0, 0, 0, time.UTC),
@@ -52,7 +52,7 @@ func TestHistoryTable(t *testing.T) {
 		"2025-11-15",
 		"2026-01-14",
 		"yes",
-		"CN=Example Root",
+		"Example Root",
 		"NOTE older renewals are not visible with this source; use --source crtsh --expired",
 		"TRUNCATED",
 	} {
@@ -77,7 +77,7 @@ func TestHistoryTableRegularAndSanitizedCells(t *testing.T) {
 	if strings.Contains(table, "NOTE") {
 		t.Fatalf("includes-expired table carries the unexpired note:\n%s", table)
 	}
-	if !strings.Contains(table, "CN=Evil[31m") {
+	if !strings.Contains(table, "Evil[31m") {
 		t.Fatalf("issuer not rendered: %s", table)
 	}
 }
