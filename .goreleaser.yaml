@@ -26,6 +26,8 @@ archives:
 
 checksum:
   name_template: checksums.txt
+  # GoReleaser already checksums SBOM artifacts by default, so do not add them
+  # again via extra_files or each SBOM gets a duplicate line.
 
 sboms:
   - artifacts: archive

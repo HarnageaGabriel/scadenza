@@ -100,6 +100,9 @@ func (set *diagnosticSet) addSeverity(code string, severity diag.Severity) {
 	set.items = append(set.items, item)
 }
 
+// kubeScanGrace is how long an ended run waits for the Kubernetes scan.
+const kubeScanGrace = time.Second
+
 func newScanCommand(stdout, stderr io.Writer, dependencies ctDependencies, state *runState) *cobra.Command {
 	var domains []string
 	var hosts []string
@@ -277,18 +280,41 @@ func newScanCommand(stdout, stderr io.Writer, dependencies ctDependencies, state
 					diagnostics.add(kube.CodeUnreachable, "")
 					emitDiagnostic(stderr, kube.CodeUnreachable, "")
 				} else {
-					scanResult, scanErr := source.Scan(ctx)
+					type kubeScan struct {
+						result kube.Result
+						err    error
+					}
+					done := make(chan kubeScan, 1)
+					// client-go starts an exec credential plugin without a context,
+					// so a hung plugin can keep Scan blocked after ctx ends; the
+					// goroutine is abandoned because the process exits right after,
+					// and its only write is a send to this buffered channel.
+					go func() {
+						result, err := source.Scan(ctx)
+						done <- kubeScan{result: result, err: err}
+					}()
+					var outcome kubeScan
+					select {
+					case outcome = <-done:
+					case <-ctx.Done():
+						// A healthy Scan returns at once with its partial result.
+						select {
+						case outcome = <-done:
+						case <-time.After(kubeScanGrace):
+							outcome.err = ctx.Err()
+						}
+					}
 					if interrupted(ctx) {
 						return &commandError{code: ExitInterrupted}
 					}
-					kubeProblems = len(scanResult.Problems)
-					for _, problem := range scanResult.Problems {
+					kubeProblems = len(outcome.result.Problems)
+					for _, problem := range outcome.result.Problems {
 						diagnostics.add(problem.Code, problem.Resource)
 						emitDiagnostic(stderr, problem.Code, kubeProblemDetail(problem))
 					}
-					kubeCertificates = scanResult.Certificates
-					kubeAvailable = scanErr == nil
-					if scanErr != nil {
+					kubeCertificates = outcome.result.Certificates
+					kubeAvailable = outcome.err == nil
+					if outcome.err != nil {
 						if deadlineExceeded(ctx) {
 							// The run reached its maximum duration, so the
 							// cluster was not read. The deadline diagnostic says

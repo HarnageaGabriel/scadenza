@@ -13,6 +13,8 @@ All notable changes are listed here. Format: Keep a Changelog.
 - Make inventory correlation and renewal classification scale linearly: 10,000 certificates take under 0.2 s instead of 30 s in the correlation benchmark, with no change in output.
 - Append `(HTTP <status>)` or `(timeout)` to the `SCD-0002` stderr line when a Certificate Transparency source is unavailable, leaving JSON output and exit codes unchanged.
 - Document in the `SCD-0002` diagnostic page that the stderr suffix is an HTTP status or timeout, including 403 from Cert Spotter on public suffixes and 502 from crt.sh on very large domains.
+- Stop waiting for the Kubernetes scan on interrupt or `--max-duration`, so a hung kubeconfig exec credential plugin no longer blocks exit; the child plugin process is not killed.
+- Bound source pagination: Kubernetes lists fail on a repeated continue token or excessive page count, and Azure Key Vault vault lists are capped and marked unavailable instead of looping.
 
 ## 0.3.1 - 2026-12-27
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Verify a scadenza release end to end. This automates the manual steps of
 # docs/install.md: download the release assets, check the cosign bundle over
-# checksums.txt, compare the archive checksum, validate the SPDX SBOM, verify
+# checksums.txt, compare the archive and SBOM checksums, validate the SPDX SBOM, verify
 # the GitHub build provenance attestation and run the binary.
 #
 # Usage: scripts/verify-release.sh <tag> [options]
@@ -332,32 +332,36 @@ step_cosign() {
   return 0
 }
 
-step_checksum() {
-  STEP_MESSAGE="the SHA-256 of ${ARCHIVE} matches its line in ${CHECKSUMS}"
-  local entry count sha actual
-  if ! entry=$(checksum_entry "$ARCHIVE" "${WORKDIR}/${CHECKSUMS}"); then
+verify_checksum_line() {
+  local file=$1 entry count sha actual
+  if ! entry=$(checksum_entry "$file" "${WORKDIR}/${CHECKSUMS}"); then
     STEP_MESSAGE="cannot read ${CHECKSUMS}"
     return 1
   fi
   count=${entry%% *}
   sha=${entry#* }
   if [ "$count" = '0' ]; then
-    STEP_MESSAGE="${CHECKSUMS} has no line for ${ARCHIVE}"
+    STEP_MESSAGE="${CHECKSUMS} has no line for ${file}"
     return 1
   fi
   if [ "$count" != '1' ]; then
-    STEP_MESSAGE="${CHECKSUMS} has ${count} lines for ${ARCHIVE}, expected exactly one"
+    STEP_MESSAGE="${CHECKSUMS} has ${count} lines for ${file}, expected exactly one"
     return 1
   fi
-  if ! actual=$(sha256_of "${WORKDIR}/${ARCHIVE}"); then
-    STEP_MESSAGE="cannot compute the SHA-256 of ${ARCHIVE}"
+  if ! actual=$(sha256_of "${WORKDIR}/${file}"); then
+    STEP_MESSAGE="cannot compute the SHA-256 of ${file}"
     return 1
   fi
   if [ "$actual" != "$sha" ]; then
-    STEP_MESSAGE="the SHA-256 of ${ARCHIVE} is ${actual} but ${CHECKSUMS} says ${sha}"
+    STEP_MESSAGE="the SHA-256 of ${file} is ${actual} but ${CHECKSUMS} says ${sha}"
     return 1
   fi
   return 0
+}
+
+step_checksum() {
+  STEP_MESSAGE="the SHA-256 of ${ARCHIVE} and ${SBOM} match their lines in ${CHECKSUMS}"
+  verify_checksum_line "$ARCHIVE" && verify_checksum_line "$SBOM"
 }
 
 step_sbom() {
@@ -547,6 +551,29 @@ self_test() {
     cases_failed=$((cases_failed + 1))
   else
     printf 'PASS: the rejected runs did not reach the network\n'
+  fi
+
+  # checksum verification covers the SBOM as well as the archive.
+  WORKDIR=$tmp
+  printf 'archive' > "$tmp/scadenza.tar.gz"
+  printf 'sbom' > "$tmp/scadenza.tar.gz.sbom.json"
+  printf '%s  %s\n%s  %s\n' \
+    "$(sha256_of "$tmp/scadenza.tar.gz")" 'scadenza.tar.gz' \
+    "$(sha256_of "$tmp/scadenza.tar.gz.sbom.json")" 'scadenza.tar.gz.sbom.json' > "$tmp/checksums.txt"
+  cases_run=$((cases_run + 1))
+  if verify_checksum_line 'scadenza.tar.gz' && verify_checksum_line 'scadenza.tar.gz.sbom.json'; then
+    printf 'PASS: accepted the archive and SBOM checksums\n'
+  else
+    printf 'FAIL: rejected a valid archive or SBOM checksum\n'
+    cases_failed=$((cases_failed + 1))
+  fi
+  printf 'tampered' > "$tmp/scadenza.tar.gz.sbom.json"
+  cases_run=$((cases_run + 1))
+  if verify_checksum_line 'scadenza.tar.gz.sbom.json'; then
+    printf 'FAIL: accepted a tampered SBOM checksum\n'
+    cases_failed=$((cases_failed + 1))
+  else
+    printf 'PASS: rejected a tampered SBOM checksum\n'
   fi
   rm -rf "$tmp"
 

@@ -220,13 +220,20 @@ func (s *scanner) Scan(ctx context.Context) ([]Certificate, []Problem, error) {
 	return certificates, problems, nil
 }
 
+// maxVaultPages bounds one vault list against a misbehaving Key Vault.
+const maxVaultPages = 10000
+
 // listCertificateProperties streams SDK-style pages while applying the same
 // request limiter used for certificate and policy reads.
 func (s *scanner) listCertificateProperties(ctx context.Context, limiter *rateLimiter, vault string) iter.Seq2[CertificateProperty, error] {
 	return func(yield func(CertificateProperty, error) bool) {
 		continuation := ""
 		seen := map[string]bool{}
-		for {
+		for pages := 0; ; pages++ {
+			if pages >= maxVaultPages {
+				yield(CertificateProperty{}, &Error{Problem: Problem{Kind: ErrorUnreachable, VaultHost: vaultHost(vault)}})
+				return
+			}
 			if err := limiter.Wait(ctx); err != nil {
 				yield(CertificateProperty{}, err)
 				return
@@ -241,7 +248,11 @@ func (s *scanner) listCertificateProperties(ctx context.Context, limiter *rateLi
 					return
 				}
 			}
-			if page.NextLink == "" || seen[page.NextLink] {
+			if page.NextLink == "" {
+				return
+			}
+			if seen[page.NextLink] {
+				yield(CertificateProperty{}, &Error{Problem: Problem{Kind: ErrorUnreachable, VaultHost: vaultHost(vault)}})
 				return
 			}
 			seen[page.NextLink] = true
