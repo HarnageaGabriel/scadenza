@@ -100,6 +100,9 @@ func (set *diagnosticSet) addSeverity(code string, severity diag.Severity) {
 	set.items = append(set.items, item)
 }
 
+// kubeScanGrace is how long an ended run waits for the Kubernetes scan.
+const kubeScanGrace = time.Second
+
 func newScanCommand(stdout, stderr io.Writer, dependencies ctDependencies, state *runState) *cobra.Command {
 	var domains []string
 	var hosts []string
@@ -294,7 +297,12 @@ func newScanCommand(stdout, stderr io.Writer, dependencies ctDependencies, state
 					select {
 					case outcome = <-done:
 					case <-ctx.Done():
-						outcome.err = ctx.Err()
+						// A healthy Scan returns at once with its partial result.
+						select {
+						case outcome = <-done:
+						case <-time.After(kubeScanGrace):
+							outcome.err = ctx.Err()
+						}
 					}
 					if interrupted(ctx) {
 						return &commandError{code: ExitInterrupted}
