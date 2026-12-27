@@ -234,6 +234,7 @@ func Correlate(in Input) ([]Certificate, []Finding) {
 		}
 	}
 
+	ctIndex := newCTIssuanceIndex(in.CT)
 	certificates := append([]ct.Certificate(nil), in.CT...)
 	sort.SliceStable(certificates, func(i, j int) bool { return lessCT(certificates[i], certificates[j]) })
 	for _, record := range certificates {
@@ -340,6 +341,14 @@ func Correlate(in Input) ([]Certificate, []Finding) {
 
 	kubeRecords := append([]kube.Certificate(nil), in.Kube...)
 	sort.SliceStable(kubeRecords, func(i, j int) bool { return lessKube(kubeRecords[i], kubeRecords[j]) })
+	weakIndex := map[string][]string{}
+	for key, entry := range accumulated {
+		if (!entry.hasCT && !entry.hasLive) || entry.certificate.NotAfter.IsZero() {
+			continue
+		}
+		weakKey := weakJoinKey(entry.certificate.NotAfter, entry.names)
+		weakIndex[weakKey] = append(weakIndex[weakKey], key)
+	}
 	for _, record := range kubeRecords {
 		if record.Fingerprint != "" {
 			continue
@@ -348,13 +357,15 @@ func Correlate(in Input) ([]Certificate, []Finding) {
 		// name set and expiry. Records without them, such as a TLS Secret seen
 		// through metadata only, are still reported with their owner signals.
 		if !record.NotAfter.IsZero() && len(record.Names) > 0 {
+			kubeNames := kubeNameSet(record.Names)
 			matches := []string{}
 			certificateTransparency := 0
-			for key, entry := range accumulated {
+			for _, key := range weakIndex[weakJoinKey(record.NotAfter, kubeNames)] {
+				entry := accumulated[key]
 				if (!entry.hasCT && !entry.hasLive) ||
 					entry.certificate.NotAfter.IsZero() ||
 					!entry.certificate.NotAfter.Equal(record.NotAfter) ||
-					!sameNameSet(entry.names, kubeNameSet(record.Names)) {
+					!sameNameSet(entry.names, kubeNames) {
 					continue
 				}
 				matches = append(matches, key)
@@ -396,7 +407,7 @@ func Correlate(in Input) ([]Certificate, []Finding) {
 		addKubeRecord(entry, record)
 	}
 
-	return finishCorrelation(accumulated, order, in, now)
+	return finishCorrelation(accumulated, order, in, ctIndex, now)
 }
 
 func addKubeRecord(entry *accumulator, record kube.Certificate) {
@@ -438,7 +449,7 @@ func addKubeRecord(entry *accumulator, record kube.Certificate) {
 	}
 }
 
-func finishCorrelation(accumulated map[string]*accumulator, order []string, in Input, now time.Time) ([]Certificate, []Finding) {
+func finishCorrelation(accumulated map[string]*accumulator, order []string, in Input, ctIndex *ctIssuanceIndex, now time.Time) ([]Certificate, []Finding) {
 	states := in.stateLookup()
 	result := make([]Certificate, 0, len(order))
 	findings := make([]Finding, 0, len(order))
@@ -478,7 +489,7 @@ func finishCorrelation(accumulated map[string]*accumulator, order []string, in I
 		}
 		certificate.Owners = sortedOwners(entry.owners)
 		certificate.Observations = sortedObservations(entry.observations)
-		certificate.Renewal = renewal.Classify(renewalInput(certificate, in))
+		certificate.Renewal = renewal.Classify(renewalInput(certificate, in, ctIndex))
 		kind, detail := classify(entry, states, in.Domains, certificate, now)
 		result = append(result, certificate)
 		findings = append(findings, Finding{Kind: kind, Fingerprint: certificate.Fingerprint, Names: certificate.Names, Detail: detail})
@@ -816,10 +827,75 @@ func normalizeSerial(value string) string {
 	return value
 }
 
+// ctIssuanceIndex keeps the normalized CT issuances once and indexes them by
+// name, so each certificate's renewal input only sees the issuances whose names
+// intersect its own.
+type ctIssuanceIndex struct {
+	issuances []renewal.Issuance
+	byName    map[string][]int
+}
+
+func newCTIssuanceIndex(records []ct.Certificate) *ctIssuanceIndex {
+	index := &ctIssuanceIndex{byName: map[string][]int{}}
+	for _, record := range records {
+		names := make([]string, 0, len(record.SubjectNames))
+		seen := map[string]bool{}
+		for _, name := range record.SubjectNames {
+			if normalized := normalizeName(name); normalized != "" {
+				names = append(names, normalized)
+				seen[normalized] = true
+			}
+		}
+		position := len(index.issuances)
+		index.issuances = append(index.issuances, renewal.Issuance{
+			Names:       names,
+			NotBefore:   record.NotBefore,
+			Issuer:      record.Issuer,
+			Fingerprint: record.Fingerprint,
+			Serial:      record.Serial,
+		})
+		for name := range seen {
+			key := renewal.NormalizeName(name)
+			index.byName[key] = append(index.byName[key], position)
+		}
+	}
+	return index
+}
+
+func (index *ctIssuanceIndex) forNames(names []string) []renewal.Issuance {
+	positions := []int{}
+	for _, name := range names {
+		positions = append(positions, index.byName[renewal.NormalizeName(name)]...)
+	}
+	sort.Ints(positions)
+	result := make([]renewal.Issuance, 0, len(positions))
+	previous := -1
+	for _, position := range positions {
+		if position == previous {
+			continue
+		}
+		previous = position
+		result = append(result, index.issuances[position])
+	}
+	return result
+}
+
+func weakJoinKey(notAfter time.Time, names map[string]bool) string {
+	var builder strings.Builder
+	for _, name := range sortedKeys(names) {
+		builder.WriteString(strconv.Itoa(len(name)))
+		builder.WriteByte(':')
+		builder.WriteString(name)
+	}
+	builder.WriteByte('|')
+	builder.WriteString(notAfter.UTC().Format(time.RFC3339Nano))
+	return builder.String()
+}
+
 // renewalInput assembles the pure renewal classification input from the facts
 // already correlated for one certificate. It adds no new reads: every field
 // comes from an observation or from the CT records already fetched.
-func renewalInput(certificate Certificate, in Input) renewal.Input {
+func renewalInput(certificate Certificate, in Input, ctIndex *ctIssuanceIndex) renewal.Input {
 	input := renewal.Input{
 		Names:        certificate.Names,
 		NotBefore:    certificate.NotBefore,
@@ -827,6 +903,7 @@ func renewalInput(certificate Certificate, in Input) renewal.Input {
 		Policy:       certificate.Policy,
 		DeclaredMode: renewal.Mode(declaredRenewalMode(certificate.Names, in.RenewalModes)),
 		Now:          in.Now,
+		CT:           ctIndex.forNames(certificate.Names),
 	}
 	for _, observation := range certificate.Observations {
 		switch observation.Source {
@@ -872,21 +949,6 @@ func renewalInput(certificate Certificate, in Input) renewal.Input {
 				}
 			}
 		}
-	}
-	for _, record := range in.CT {
-		names := make([]string, 0, len(record.SubjectNames))
-		for _, name := range record.SubjectNames {
-			if normalized := normalizeName(name); normalized != "" {
-				names = append(names, normalized)
-			}
-		}
-		input.CT = append(input.CT, renewal.Issuance{
-			Names:       names,
-			NotBefore:   record.NotBefore,
-			Issuer:      record.Issuer,
-			Fingerprint: record.Fingerprint,
-			Serial:      record.Serial,
-		})
 	}
 	return input
 }
