@@ -99,8 +99,11 @@ as `v0.0.0-rc.1` is a rehearsal, not a release, and is ignored. The
 `Schema compatibility` job in `.github/workflows/ci.yml` extracts
 `docs/schema/*.json` from that tag and compares them with the working tree
 copies, which is the diff between releases that ADR 0006 decision 9 asks
-for. While no stable tag exists, the job says that there is no released
-baseline yet and passes.
+for. Before v0.1.0 was tagged, the job said there was no released baseline
+yet and passed.
+
+Note (2026-12-26): v0.1.0 is now the released baseline; the decisions above
+are unchanged.
 
 Run it locally with:
 

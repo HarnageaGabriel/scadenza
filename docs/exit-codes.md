@@ -7,10 +7,10 @@ When more than one condition holds, the highest-priority code wins. The order is
 
 | Code | Meaning |
 | ---: | --- |
-| 0 | Command completed successfully. For `scadenza scan`, no finding of a kind selected by `--fail-on` is present. |
+| 0 | Command completed successfully. For `scadenza scan`, no finding of a kind selected by `--fail-on` is present. For `scadenza diff`, no regression is present when `--fail-on-regression` is set. |
 | 1 | An unexpected internal error occurred. |
-| 2 | Command-line usage, input, `--fail-on`, `--min-coverage`, `--now`, or `--config` was invalid (`SCD-0001`, `SCD-0021`, `SCD-0022`). |
-| 3 | A blocking finding is present: at least one reported finding has a kind selected by `--fail-on`. `scadenza ct` never exits 3. |
+| 2 | Command-line usage, input, `--fail-on`, `--min-coverage`, `--now`, or `--config` was invalid (`SCD-0001`, `SCD-0021`, `SCD-0022`), or a `scadenza diff` input could not be used (`SCD-0036`). |
+| 3 | A blocking finding is present: at least one reported finding has a kind selected by `--fail-on`. `scadenza diff --fail-on-regression` exits 3 when at least one regression is reported. `scadenza ct` never exits 3. |
 | 4 | Every requested external source was unavailable (`scadenza ct`, `scadenza scan`). `scadenza scan` exits 4 only when at least one external source (Certificate Transparency, Kubernetes, or Azure Key Vault) was requested and every requested one failed (a failed TLS probe is a `probe_errors` entry, not exit 4). Kubernetes is unavailable after a 401 or when no requested Secret or Certificate list succeeds; a 403 is partial when another requested list succeeds. Azure Key Vault is unavailable when the credential chain fails or when no vault could be read at all; a vault that answered while another one failed is a partial source. A partial source failure, or an unavailable source while another requested source answered, is a warning rather than exit 4. |
 | 5 | The scan was incomplete: `--strict` found a partial or failed source, a failed probe, or an unchecked name, or `--min-coverage` was not met (`SCD-0020`). |
 | 130 | The run was stopped by an interrupt signal (Ctrl-C, or `SIGTERM`). No report is written, the last line on stderr is `interrupted`, and the diagnostics the run printed before the interrupt stay. |
@@ -29,7 +29,7 @@ When more than one condition holds, the highest-priority code wins. The order is
 - **4 before 3.** When every requested external source is unavailable, any
   finding would be an artifact of missing data, so an operational failure is
   reported rather than a verdict.
-- **3 before 5.** A blocking finding keeps the pre-0.1.0 meaning of exit 3 for
+- **3 before 5.** A blocking finding keeps the meaning of exit 3 for
   CI. `--strict` and `--min-coverage` only decide the exit code when nothing
   else is wrong; they never hide a finding. When exit 4 or exit 3 wins, the incomplete
 condition is still emitted as warning-severity `SCD-0020`.
@@ -68,3 +68,10 @@ code changes.
 `scadenza ct` exits `0` on success, `2` on a usage or input error, `4` when
 every selected source failed, and `130` when the run was interrupted. A run
 that reaches `--max-duration` exits 4, because no source produced data.
+
+## `scadenza diff`
+
+`scadenza diff` exits `0` on success, including when regressions are reported
+without `--fail-on-regression`; `2` on a usage or input error (including
+`SCD-0036` when a snapshot cannot be used); `3` with `--fail-on-regression` when
+at least one regression is reported; and `130` when the run was interrupted.

@@ -1,7 +1,7 @@
 # GitLab CI
 
-**scadenza 0.1.0 is not released yet.** This job installs the tool from a
-pinned commit. The release archive block at the end applies once 0.1.0 exists.
+This job installs scadenza v0.1.0 with `go install`; the release archive block
+at the end is the verified alternative.
 
 The job scans a domain, keeps the JSON report as an artifact, and fails the
 pipeline on the exit codes that matter.
@@ -12,8 +12,6 @@ stages:
   - scan
 
 variables:
-  # Pin a commit until 0.1.0 is released. Move it forward deliberately.
-  SCADENZA_COMMIT: 4ea3e622a8494b0a63334c7db87cc87c31d51fb0
   SCADENZA_DOMAIN: example.com
 
 default:
@@ -22,7 +20,7 @@ default:
 scadenza-scan:
   stage: scan
   script:
-    - go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@"$SCADENZA_COMMIT"
+    - go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@v0.1.0
     - |
       rc=0
       scadenza scan --domain "$SCADENZA_DOMAIN" --format json \
@@ -76,7 +74,7 @@ applies.
 See [exit codes](../exit-codes.md) for the precedence and the full rules, and
 [CI guides](README.md) for the parts that every CI system shares.
 
-## When 0.1.0 exists
+## Verified release archive
 
 This block replaces the `go install` line. It verifies the release archive
 before using it; the script needs `curl`, `sha256sum`, `cosign`, `jq` and

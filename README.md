@@ -20,7 +20,7 @@ An open-source CLI that finds every certificate, where it lives and who renews i
   <a href="https://scorecard.dev/viewer/?uri=github.com/HarnageaGabriel/scadenza">
     <img src="https://api.securityscorecards.dev/projects/github.com/HarnageaGabriel/scadenza/badge"
       alt="OpenSSF Scorecard"></a>
-  <img src="https://img.shields.io/badge/status-pre--alpha-orange.svg" alt="Status: pre-alpha">
+  <img src="https://img.shields.io/badge/status-0.x-orange.svg" alt="Status: 0.x">
 </p>
 
 <p align="center">
@@ -61,8 +61,10 @@ scadenza is free software under Apache-2.0 and will stay free.
 See [how scadenza compares](docs/comparison.md) with other kinds of tools.
 
 > [!WARNING]
-> scadenza is **pre-alpha**. There is no tagged release yet, and the JSON
-> schema may still change before 0.1.0.
+> scadenza is **0.x, early software**. Version 0.1.0 is the first tagged
+> release. JSON output follows [ADR 0007](docs/adr/0007-json-compatibility.md):
+> fields are not removed or renamed within a `schema_version`, and new enum
+> values are recorded in [CHANGELOG.md](CHANGELOG.md).
 
 ## Try it in 60 seconds
 
@@ -73,7 +75,7 @@ No configuration and no account needed:
 Rendered from output captured on 2026-12-13 by `tools/branding/demo.py`.
 
 ```sh
-go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@latest
+go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@v0.1.0
 scadenza scan --domain github.com
 ```
 
@@ -124,7 +126,7 @@ Let's Encrypt has also announced a shorter ladder of its own, reaching 64-day
 certificates on 2027-02-10 (announced, not confirmed). A renewal done by hand
 once a year becomes a recurring job. The rules apply to publicly trusted
 certificates only; private PKI is out of scope for the calendar. The first
-scadenza release is planned **before February 2027**, ahead of both steps.
+scadenza release, 0.1.0, ships **before February 2027**, ahead of both steps.
 
 ## Design goals
 
@@ -162,7 +164,8 @@ exists today.
 | Renewal classification with evidence: mode (automatic, manual, unknown) and health | Done | M4b |
 | Kubernetes without reading Secrets by default; Azure Key Vault | Done | M5 |
 | Release machinery: GoReleaser, checksums, keyless signing, provenance, nightly fuzzing, DCO | Done | M6 |
-| Tagged 0.1.0 release on GitHub Releases; Homebrew tap | Planned | M6 / 0.1.0 |
+| 0.1.0 tag and draft GitHub Release (published by the maintainer) | Tagged | M6 / 0.1.0 |
+| Homebrew tap | Planned | ADR 0009 |
 
 ## How it works
 
@@ -190,10 +193,11 @@ Design decisions are recorded as [ADRs](docs/adr/).
 
 ## Getting started
 
-Requires Go 1.26.12 or later until the first release ships binaries.
+Requires Go 1.26.12 or later to build with `go install`. Prebuilt archives and
+how to verify them are in [Install and verify](docs/install.md).
 
 ```sh
-go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@latest
+go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@v0.1.0
 ```
 
 Common commands:
@@ -242,9 +246,9 @@ The work after 0.1.0 is recorded in [ADR 0010](docs/adr/0010-roadmap-after-0.1.0
 - **M6, 0.1.0.** The release machinery is in place: draft GitHub Releases
   with GoReleaser binaries for Linux, macOS and Windows, `checksums.txt`,
   keyless signatures and build provenance, nightly fuzzing and DCO
-  enforcement. Still to come: the tagged 0.1.0 release itself, planned before
-  February 2027, and the Homebrew tap pending
-  [ADR 0009](docs/adr/0009-distribution.md).
+  enforcement. The 0.1.0 tag is pushed from this release commit, and its
+  GitHub Release starts as a draft that the maintainer publishes after review.
+  The Homebrew tap is still pending [ADR 0009](docs/adr/0009-distribution.md).
 
 Out of scope: renewing certificates, passive network capture, a web dashboard
 and expiry calendars for private PKI.

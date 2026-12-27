@@ -184,16 +184,18 @@ func newRootCommand(stdout, stderr io.Writer, dependencies ctDependencies, state
 	versionCommand := newVersionCommand(stdout, state)
 	ctCommand := newCTCommand(stdout, stderr, dependencies, state)
 	scanCommand := newScanCommand(stdout, stderr, dependencies, state)
+	diffCommand := newDiffCommand(stdout, stderr, dependencies, state)
 	root.AddCommand(versionCommand)
 	root.AddCommand(ctCommand)
 	root.AddCommand(scanCommand)
+	root.AddCommand(diffCommand)
 	// Cobra adds the help and completion commands it provides itself while it
 	// runs. They are added here so that their argument errors keep the
 	// documented usage exit code.
 	root.InitDefaultHelpCmd()
 	root.InitDefaultCompletionCmd()
 	for _, command := range root.Commands() {
-		if command == versionCommand || command == ctCommand || command == scanCommand {
+		if command == versionCommand || command == ctCommand || command == scanCommand || command == diffCommand {
 			continue
 		}
 		usageArgsFor(command)
