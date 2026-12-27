@@ -859,6 +859,32 @@ func TestPaginate(t *testing.T) {
 	}
 }
 
+func TestPaginateRejectsRepeatedTokenAndPageCap(t *testing.T) {
+	var got error
+	calls := 0
+	for _, err := range paginate(context.Background(), 1, func(context.Context, metav1.ListOptions) ([]int, string, error) {
+		calls++
+		return nil, "same", nil
+	}) {
+		got = err
+	}
+	if got == nil || calls != 2 {
+		t.Fatalf("repeated token err=%v calls=%d", got, calls)
+	}
+
+	calls = 0
+	got = nil
+	for _, err := range paginate(context.Background(), 1, func(context.Context, metav1.ListOptions) ([]int, string, error) {
+		calls++
+		return nil, fmt.Sprintf("token-%d", calls), nil
+	}) {
+		got = err
+	}
+	if got == nil || calls != maxListPages {
+		t.Fatalf("page cap err=%v calls=%d", got, calls)
+	}
+}
+
 func TestScope(t *testing.T) {
 	tests := []struct {
 		namespaces []string
