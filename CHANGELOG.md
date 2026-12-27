@@ -4,6 +4,17 @@ All notable changes are listed here. Format: Keep a Changelog.
 
 ## Unreleased
 
+## 0.3.1 - 2026-12-27
+
+### Highlights
+
+- **crt.sh fallback.** When the full-history crt.sh query fails with a server
+  error or timeout and `--expired` is not set, scadenza retries once with
+  `exclude=expired`; if that succeeds the result holds unexpired certificates
+  only, the source is reported as partial, and `SCD-0037` is written.
+- **No CT cache.** ADR 0015 documents why Certificate Transparency responses
+  are not cached.
+
 ### Details
 
 - Retry a failed crt.sh full-history query once with `exclude=expired` on HTTP

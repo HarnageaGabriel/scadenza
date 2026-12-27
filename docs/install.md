@@ -1,14 +1,14 @@
 # Install and verify scadenza
 
-Install from source with Go, at the 0.3.0 tag or the newest published release:
+Install from source with Go, at the 0.3.1 tag or the newest published release:
 
 ```sh
-go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@v0.3.0
+go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@v0.3.1
 go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@latest
 ```
 
 `go install` builds from source with your own toolchain and verifies modules
-against the Go checksum database. Pin a version such as `@v0.3.0` or a commit
+against the Go checksum database. Pin a version such as `@v0.3.1` or a commit
 in anything you automate.
 
 ## Release archives (from 0.1.0)
@@ -18,14 +18,14 @@ bundle `checksums.txt.bundle`, an SBOM per archive, and a build provenance
 attestation. Releases start as drafts and are published only after review
 ([runbook](release.md)).
 
-The example uses version `v0.3.0` on Linux amd64. Change both variables for
+The example uses version `v0.3.1` on Linux amd64. Change both variables for
 another release or platform.
 
 ```bash
 set -euo pipefail
 
-version=v0.3.0
-archive=scadenza_0.3.0_linux_amd64.tar.gz
+version=v0.3.1
+archive=scadenza_0.3.1_linux_amd64.tar.gz
 base=https://github.com/HarnageaGabriel/scadenza/releases/download/$version
 curl -fLO "$base/$archive"
 curl -fLO "$base/checksums.txt"
@@ -50,7 +50,7 @@ gh attestation verify "$archive" --repo HarnageaGabriel/scadenza
 `scripts/verify-release.sh` runs every check above in one command:
 
 ```bash
-scripts/verify-release.sh v0.3.0
+scripts/verify-release.sh v0.3.1
 ```
 
 It downloads the assets, verifies the cosign bundle, the checksum, the SBOM and
@@ -59,7 +59,7 @@ archive matches this machine. Draft releases are not reachable over plain
 HTTPS, so verify one with `gh` before publishing it:
 
 ```bash
-scripts/verify-release.sh v0.3.0 --gh-download
+scripts/verify-release.sh v0.3.1 --gh-download
 ```
 
 The script needs `curl`, `sha256sum` (or `shasum -a 256`), `cosign`, `jq` and
@@ -77,7 +77,7 @@ Scoop installs a release without a bucket repository, because the manifest ships
 as a release asset:
 
 ```powershell
-scoop install https://github.com/HarnageaGabriel/scadenza/releases/download/v0.3.0/scadenza.json
+scoop install https://github.com/HarnageaGabriel/scadenza/releases/download/v0.3.1/scadenza.json
 ```
 
 For the newest published release use
