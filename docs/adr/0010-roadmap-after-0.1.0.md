@@ -28,7 +28,8 @@ the renewal classification with the manual-renewal workload at 200, 100 and
    renewed by hand.
 5. The items ADR 0006 already lists after 0.1.0 follow in this order unless
    user feedback says otherwise: snapshot diff, SARIF if a sensible mapping
-   exists, and renewal history.
+   exists, and renewal history. SARIF is settled by
+   [ADR 0013](0013-sarif-output.md): scadenza does not emit it for now.
 
 No feature is held back to wait for adoption: core work lands as soon as it
 is ready.
