@@ -9,6 +9,7 @@ package renewal
 
 import (
 	"math"
+	"net"
 	"net/url"
 	"sort"
 	"strconv"
@@ -610,6 +611,9 @@ func inferAutomaticFromCadence(in Input) []Evidence {
 	}
 	names := map[string]bool{}
 	for _, name := range in.Names {
+		if net.ParseIP(strings.TrimSpace(name)) != nil {
+			continue
+		}
 		names[NormalizeName(name)] = true
 	}
 	seen := map[string]bool{}

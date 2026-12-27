@@ -1,6 +1,15 @@
 package inventory
 
 import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"math/big"
+	"net"
 	"slices"
 	"strings"
 	"testing"
@@ -289,6 +298,92 @@ func TestCorrelateKubeNamesAndExpiry(t *testing.T) {
 			t.Fatalf("certificates = %+v", certificates)
 		}
 	})
+}
+
+func TestCorrelateIPSANCertificateFromKubeAndLive(t *testing.T) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	template := &x509.Certificate{
+		SerialNumber: big.NewInt(7),
+		Subject:      pkix.Name{CommonName: "cn-ignored.example.com"},
+		IPAddresses:  []net.IP{net.ParseIP("127.0.0.1")},
+		NotBefore:    date(1, time.January),
+		NotAfter:     date(2, time.April),
+		KeyUsage:     x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf, err := x509.ParseCertificate(der)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tlsListener := tls.NewListener(listener, &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}}})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			connection, acceptErr := tlsListener.Accept()
+			if acceptErr != nil {
+				return
+			}
+			go func(conn net.Conn) {
+				defer func() { _ = conn.Close() }()
+				if tlsConn, ok := conn.(*tls.Conn); ok {
+					_ = tlsConn.Handshake()
+				}
+			}(connection)
+		}
+	}()
+	t.Cleanup(func() {
+		_ = tlsListener.Close()
+		<-done
+	})
+	port := listener.Addr().(*net.TCPAddr).Port
+	result, err := (&tlsprobe.Prober{Timeout: 2 * time.Second}).Probe(context.Background(), "127.0.0.1", port, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	kubeNames := kube.Names(leaf)
+	if !slices.Equal(kubeNames, []string{"127.0.0.1"}) || !slices.Equal(result.Names, kubeNames) {
+		t.Fatalf("kube names = %v, live names = %v, want the IP SAN only", kubeNames, result.Names)
+	}
+	certificates, findings := Correlate(Input{
+		Kube: []kube.Certificate{{
+			DedupKey:  "secret/ip/tls",
+			Names:     kubeNames,
+			NotBefore: leaf.NotBefore,
+			NotAfter:  leaf.NotAfter,
+			Observations: []kube.Observation{{
+				Source:   kube.SourceSecret,
+				Location: "default/ip-tls",
+			}},
+		}},
+		Live: []tlsprobe.Result{result},
+		Now:  date(1, time.February),
+	})
+	if len(certificates) != 1 {
+		t.Fatalf("certificates = %+v, want one correlated certificate", certificates)
+	}
+	if certificates[0].CorrelationMethod != CorrelationNamesExpiry {
+		t.Fatalf("correlation_method = %q, want %q", certificates[0].CorrelationMethod, CorrelationNamesExpiry)
+	}
+	if len(certificates[0].Observations) != 2 {
+		t.Fatalf("observations = %+v, want the live and Kubernetes observations merged", certificates[0].Observations)
+	}
+	for _, finding := range findings {
+		if finding.Kind == KindKubeOnly {
+			t.Fatalf("the same certificate was split across sources: %+v", findings)
+		}
+	}
 }
 
 func TestCorrelatePublicAndLifetime(t *testing.T) {
