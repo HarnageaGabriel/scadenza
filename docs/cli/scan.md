@@ -70,6 +70,12 @@ reaches that cap the result stops there, the source is reported as `partial` in
 one `SCD-0034` warning is written to stderr. A partial source is treated like
 any other partial source, so `--strict` fails the scan (exit 5).
 
+When the full crt.sh history query fails with an HTTP 5xx status or a timeout,
+scadenza retries once with `exclude=expired`. If that retry succeeds, the
+source is reported as `partial` with the detail `the history is limited to
+unexpired certificates`, and one `SCD-0037` warning is written to stderr. A
+shallow source is partial like any other, so `--strict` fails the scan (exit 5).
+
 ## Maximum duration
 
 `--max-duration 10m` gives the run a time limit, so a CI job cannot wait for

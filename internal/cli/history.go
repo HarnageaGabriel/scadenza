@@ -49,7 +49,7 @@ func newHistoryCommand(stdout, stderr io.Writer, dependencies ctDependencies, st
 			ctx, cancelRun := deadlineContext(command.Context(), maxDuration)
 			defer cancelRun()
 			now := dependencies.clock.Now()
-			certificates, used, truncated, diagnostics, deadlineHit, err := searchSources(ctx, stderr, chosen,
+			certificates, used, truncated, shallow, diagnostics, deadlineHit, err := searchSources(ctx, stderr, chosen,
 				ct.Query{Domain: domain, IncludeSubdomains: true, Now: now, IncludeExpired: expired})
 			if interrupted(ctx) {
 				return &commandError{code: ExitInterrupted}
@@ -66,10 +66,15 @@ func newHistoryCommand(stdout, stderr io.Writer, dependencies ctDependencies, st
 				diagnostics = append(diagnostics, item)
 				emitDiagnostic(stderr, "SCD-0034", used[0]+" stopped at the entry cap")
 			}
+			if shallow {
+				item, _ := diag.Lookup("SCD-0037")
+				diagnostics = append(diagnostics, item)
+				emitDiagnostic(stderr, "SCD-0037", used[0])
+			}
 			document := history.Build(certificates, history.Options{
 				Domain:         domain,
 				SourcesUsed:    used,
-				IncludeExpired: expired,
+				IncludeExpired: expired && !shallow,
 				Truncated:      truncated,
 				Diagnostics:    diagnostics,
 			}, now)

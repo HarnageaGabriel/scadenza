@@ -38,3 +38,4 @@ Generated from `internal/diag/registry.yaml`. Do not edit by hand.
 - [SCD-0034 — Certificate Transparency result stopped at the entry cap](SCD-0034.md)
 - [SCD-0035 — Run reached the maximum duration](SCD-0035.md)
 - [SCD-0036 — Diff input could not be used](SCD-0036.md)
+- [SCD-0037 — crt.sh could not return the full history; showing unexpired certificates only](SCD-0037.md)

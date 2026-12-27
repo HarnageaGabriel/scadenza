@@ -131,6 +131,25 @@ func TestCTValidation(t *testing.T) {
 	}
 }
 
+func TestCTShallowSourceWarnsOnce(t *testing.T) {
+	source := &fakeCTSource{name: "crtsh", certificates: []ct.Certificate{ctRecord("example.com")}, shallow: true}
+	dependencies := ctDependencies{
+		clock:   clock.Fixed{Time: time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)},
+		sources: map[string]ct.Source{"crtsh": source},
+	}
+	var stdout, stderr bytes.Buffer
+	code := execute(context.Background(), []string{"ct", "example.com", "--source", "crtsh", "--format", "json"}, &stdout, &stderr, dependencies)
+	if code != ExitOK {
+		t.Fatalf("exit = %d; stderr=%s", code, stderr.String())
+	}
+	if strings.Count(stderr.String(), "SCD-0037") != 1 {
+		t.Fatalf("stderr reported SCD-0037 %d times: %s", strings.Count(stderr.String(), "SCD-0037"), stderr.String())
+	}
+	if !strings.Contains(stdout.String(), `"code":"SCD-0037"`) {
+		t.Fatalf("the document does not carry SCD-0037: %s", stdout.String())
+	}
+}
+
 func testCTDependencies(certURL, crtURL string) ctDependencies {
 	client := func() *httpx.Client {
 		return &httpx.Client{HTTP: http.DefaultClient, UserAgent: "test", MaxAttempts: 1, Sleep: func(context.Context, time.Duration) error { return nil }}

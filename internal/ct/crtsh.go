@@ -25,35 +25,74 @@ func (s *CrtSH) Name() string { return "crtsh" }
 
 // Search returns normalized crt.sh records.
 func (s *CrtSH) Search(ctx context.Context, query Query) ([]Certificate, error) {
+	certificates, _, err := s.search(ctx, query)
+	return certificates, err
+}
+
+// search returns normalized crt.sh records and reports whether a retry with
+// exclude=expired succeeded after the full-history query failed.
+func (s *CrtSH) search(ctx context.Context, query Query) ([]Certificate, bool, error) {
+	certificates, retryable, err := s.fetch(ctx, query, false)
+	if err == nil {
+		return certificates, false, nil
+	}
+	if !retryable || query.IncludeExpired {
+		return nil, false, err
+	}
+	certificates, _, retryErr := s.fetch(ctx, query, true)
+	if retryErr != nil {
+		return nil, false, retryErr
+	}
+	return certificates, true, nil
+}
+
+// fetch performs one crt.sh request and reports whether a failure is eligible
+// for the unexpired-only retry.
+func (s *CrtSH) fetch(ctx context.Context, query Query, excludeExpired bool) ([]Certificate, bool, error) {
 	term := query.Domain
 	if query.IncludeSubdomains {
 		term = "%." + term
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint(s.URL, url.Values{"q": {term}, "output": {"json"}}), nil)
+	parameters := url.Values{"q": {term}, "output": {"json"}}
+	if excludeExpired {
+		parameters.Set("exclude", "expired")
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint(s.URL, parameters), nil)
 	if err != nil {
-		return nil, malformed(s.Name(), err)
+		return nil, false, malformed(s.Name(), err)
 	}
 	status, _, body, err := s.Client.Do(ctx, request)
 	if err != nil {
 		if errors.Is(err, httpx.ErrBodyTooLarge) {
-			return nil, malformed(s.Name(), fmt.Errorf("oversized crtsh response: %w", err))
+			return nil, false, malformed(s.Name(), fmt.Errorf("oversized crtsh response: %w", err))
 		}
-		return nil, unavailable(s.Name(), err)
+		if errors.Is(err, context.Canceled) || errors.Is(ctx.Err(), context.Canceled) {
+			return nil, false, unavailable(s.Name(), err)
+		}
+		return nil, isTimeout(err), unavailable(s.Name(), err)
 	}
 	if status < 200 || status >= 300 {
-		return nil, unavailable(s.Name(), fmt.Errorf("HTTP status %d", status))
+		return nil, status >= 500 && status <= 599, unavailable(s.Name(), fmt.Errorf("HTTP status %d", status))
 	}
 	result, err := decodeCrtSH(body)
 	if err != nil {
-		return nil, malformed(s.Name(), err)
+		return nil, false, malformed(s.Name(), err)
 	}
-	return result, nil
+	return result, false, nil
+}
+
+func isTimeout(err error) bool {
+	if errors.Is(err, context.DeadlineExceeded) {
+		return true
+	}
+	var timeout interface{ Timeout() bool }
+	return errors.As(err, &timeout) && timeout.Timeout()
 }
 
 // SearchResult returns normalized crt.sh records and reports whether the
 // query stopped before the source was exhausted.
 func (s *CrtSH) SearchResult(ctx context.Context, query Query) (Result, error) {
-	certificates, err := s.Search(ctx, query)
+	certificates, shallow, err := s.search(ctx, query)
 	if err != nil {
 		return Result{}, err
 	}
@@ -62,9 +101,9 @@ func (s *CrtSH) SearchResult(ctx context.Context, query Query) (Result, error) {
 		entryCap = MaxEntries
 	}
 	if len(certificates) > entryCap {
-		return Result{Certificates: certificates[:entryCap], Truncated: true}, nil
+		return Result{Certificates: certificates[:entryCap], Truncated: true, Shallow: shallow}, nil
 	}
-	return Result{Certificates: certificates}, nil
+	return Result{Certificates: certificates, Shallow: shallow}, nil
 }
 
 type crtSHRecord struct {
