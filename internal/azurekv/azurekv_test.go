@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math/big"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -351,6 +352,46 @@ func TestSourceFailsTheVaultOnUnauthorizedCertificateRead(t *testing.T) {
 				t.Fatalf("the read of %s happened after the vault failed", test.unread)
 			}
 		})
+	}
+}
+
+func TestNamesIncludesIPSANsAndCNOnlyWithoutSAN(t *testing.T) {
+	_, key, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	template := &x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		Subject:      pkix.Name{CommonName: "cn-ignored.example.com"},
+		DNSNames:     []string{"san.example.com"},
+		IPAddresses:  []net.IP{net.ParseIP("192.0.2.10")},
+		NotBefore:    time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+		NotAfter:     time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC),
+	}
+	der, err := x509.CreateCertificate(rand.Reader, template, template, key.Public(), key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf, err := x509.ParseCertificate(der)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(names(leaf), ","); got != "192.0.2.10,san.example.com" {
+		t.Fatalf("names = %q, want the IP and DNS SANs without the common name", got)
+	}
+	template.SerialNumber = big.NewInt(2)
+	template.DNSNames = nil
+	template.IPAddresses = nil
+	der, err = x509.CreateCertificate(rand.Reader, template, template, key.Public(), key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf, err = x509.ParseCertificate(der)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(names(leaf), ","); got != "cn-ignored.example.com" {
+		t.Fatalf("names = %q, want the common name without a SAN extension", got)
 	}
 }
 

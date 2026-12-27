@@ -3,6 +3,7 @@ package kube
 import (
 	"crypto/x509"
 	"encoding/pem"
+	"net"
 	"strings"
 	"testing"
 )
@@ -71,6 +72,15 @@ func TestNamesAndSerial(t *testing.T) {
 	commonName.Subject.CommonName = "only.example.com"
 	if got := Names(commonName); len(got) != 1 || got[0] != "only.example.com" {
 		t.Fatalf("common-name fallback = %v", got)
+	}
+}
+
+func TestNamesIncludesIPSANsAndDropsCommonNameWithSAN(t *testing.T) {
+	leaf := generateCertificate(t, "cn-ignored.example.com", []string{"san.example.com"})
+	leaf.DNSNames = nil
+	leaf.IPAddresses = []net.IP{net.ParseIP("192.0.2.10")}
+	if got := Names(leaf); len(got) != 1 || got[0] != "192.0.2.10" {
+		t.Fatalf("names = %v, want the IP SAN only", got)
 	}
 }
 

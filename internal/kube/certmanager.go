@@ -2,6 +2,8 @@ package kube
 
 import (
 	"context"
+	"net"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -200,7 +202,7 @@ func certificateFact(object *unstructured.Unstructured, index issuerIndex) (mana
 	ready, reason := readyCondition(status)
 	notBeforeValue := stringKey(status, "notBefore")
 	notAfterValue := stringKey(status, "notAfter")
-	names := nestedStrings(spec, "dnsNames")
+	names := certificateNames(spec)
 	return managerFact{
 		namespace:  namespace,
 		name:       name,
@@ -247,6 +249,26 @@ func parseStatusTime(value string) time.Time {
 		return time.Time{}
 	}
 	return parsed
+}
+
+// certificateNames returns the spec DNS and IP names, canonicalized,
+// deduplicated, and sorted like the certificate-derived name lists.
+func certificateNames(spec map[string]any) []string {
+	set := map[string]bool{}
+	result := make([]string, 0)
+	for _, name := range append(nestedStrings(spec, "dnsNames"), nestedStrings(spec, "ipAddresses")...) {
+		name = strings.ToLower(strings.TrimSpace(name))
+		if parsed := net.ParseIP(name); parsed != nil {
+			name = parsed.String()
+		}
+		if name == "" || set[name] {
+			continue
+		}
+		set[name] = true
+		result = append(result, name)
+	}
+	sort.Strings(result)
+	return result
 }
 
 func nestedStrings(object map[string]any, key string) []string {

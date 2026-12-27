@@ -13,6 +13,7 @@ import (
 	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/asn1"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -517,10 +518,22 @@ func truncationDetail(detail string, truncated bool) string {
 	return detail + "; " + note
 }
 
+var oidSubjectAltName = asn1.ObjectIdentifier{2, 5, 29, 17}
+
 func subjectNames(leaf *x509.Certificate) []string {
-	names := make([]string, 0, len(leaf.DNSNames)+1)
+	names := make([]string, 0, len(leaf.DNSNames)+len(leaf.IPAddresses)+1)
 	names = append(names, leaf.DNSNames...)
-	if len(leaf.DNSNames) == 0 && leaf.Subject.CommonName != "" {
+	for _, ip := range leaf.IPAddresses {
+		names = append(names, ip.String())
+	}
+	hasSAN := false
+	for _, extension := range leaf.Extensions {
+		if extension.Id.Equal(oidSubjectAltName) {
+			hasSAN = true
+			break
+		}
+	}
+	if !hasSAN && leaf.Subject.CommonName != "" {
 		names = append(names, leaf.Subject.CommonName)
 	}
 	set := map[string]bool{}

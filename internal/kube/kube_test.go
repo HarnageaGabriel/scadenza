@@ -347,6 +347,23 @@ func TestScanBuildsCertificateFromCertManagerStatusByDefault(t *testing.T) {
 	}
 }
 
+func TestCertManagerNamesCanonicalizeIPAddresses(t *testing.T) {
+	object := certificateObject("payments", "api", map[string]any{
+		"secretName":  "api-tls",
+		"dnsNames":    []any{"b.example.com", "A.example.com", "b.example.com"},
+		"ipAddresses": []any{"2001:0db8:0000:0000:0000:0000:0000:0001", "192.0.2.10", "not-an-ip", "192.0.2.10"},
+		"issuerRef":   map[string]any{"name": "production"},
+	}, nil)
+	fact, ok := certificateFact(object, issuerIndex{})
+	if !ok {
+		t.Fatal("certificateFact rejected a valid Certificate")
+	}
+	want := []string{"192.0.2.10", "2001:db8::1", "a.example.com", "b.example.com", "not-an-ip"}
+	if !slices.Equal(fact.certificate.Names, want) {
+		t.Fatalf("names = %v, want %v", fact.certificate.Names, want)
+	}
+}
+
 func TestScanContinuesWhenSecretMetadataIsForbidden(t *testing.T) {
 	metadataClient := metadataFor(t)
 	metadataClient.PrependReactor("list", "secrets", func(k8stesting.Action) (bool, runtime.Object, error) {

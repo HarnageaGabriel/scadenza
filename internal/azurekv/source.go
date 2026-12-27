@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"crypto/x509"
+	"encoding/asn1"
 	"encoding/hex"
 	"encoding/pem"
 	"errors"
@@ -423,9 +424,22 @@ func serial(leaf *x509.Certificate) string {
 	return strings.ToLower(leaf.SerialNumber.Text(16))
 }
 
+var oidSubjectAltName = asn1.ObjectIdentifier{2, 5, 29, 17}
+
 func names(leaf *x509.Certificate) []string {
-	values := append([]string(nil), leaf.DNSNames...)
-	if len(values) == 0 && leaf.Subject.CommonName != "" {
+	values := make([]string, 0, len(leaf.DNSNames)+len(leaf.IPAddresses)+1)
+	values = append(values, leaf.DNSNames...)
+	for _, ip := range leaf.IPAddresses {
+		values = append(values, ip.String())
+	}
+	hasSAN := false
+	for _, extension := range leaf.Extensions {
+		if extension.Id.Equal(oidSubjectAltName) {
+			hasSAN = true
+			break
+		}
+	}
+	if !hasSAN && leaf.Subject.CommonName != "" {
 		values = append(values, leaf.Subject.CommonName)
 	}
 	set := map[string]bool{}
