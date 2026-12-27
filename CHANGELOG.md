@@ -4,6 +4,12 @@ All notable changes are listed here. Format: Keep a Changelog.
 
 ## Unreleased
 
+### Details
+
+- Retry a failed crt.sh full-history query once with `exclude=expired` on HTTP
+  5xx or timeout, report the source as partial with `SCD-0037` when the
+  unexpired-only fallback succeeds, and leave existing output unchanged.
+
 ## 0.3.0 - 2026-12-27
 
 ### Highlights

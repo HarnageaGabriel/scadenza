@@ -26,6 +26,7 @@ type fakeCTSource struct {
 	name         string
 	certificates []ct.Certificate
 	truncated    bool
+	shallow      bool
 	err          error
 }
 
@@ -42,7 +43,7 @@ func (s *fakeCTSource) SearchResult(context.Context, ct.Query) (ct.Result, error
 	if s.err != nil {
 		return ct.Result{}, s.err
 	}
-	return ct.Result{Certificates: s.certificates, Truncated: s.truncated}, nil
+	return ct.Result{Certificates: s.certificates, Truncated: s.truncated, Shallow: s.shallow}, nil
 }
 
 // fakeResolver resolves the scripted host names and fails for every other
@@ -328,6 +329,56 @@ func TestScanReportsTruncatedCertificateTransparencyResult(t *testing.T) {
 				t.Fatalf("SCD-0034 present = %v, want %v", hasDiagnostic(document, "SCD-0034"), test.wantCode)
 			}
 			if strings.Contains(stderr.String(), "SCD-0034") != test.wantCode {
+				t.Fatalf("stderr = %q", stderr.String())
+			}
+		})
+	}
+}
+
+// TestScanReportsShallowCertificateTransparencyResult proves that a shallow
+// result marks the source as partial and fails a strict scan, while a full
+// result stays unchanged.
+func TestScanReportsShallowCertificateTransparencyResult(t *testing.T) {
+	cases := []struct {
+		name       string
+		shallow    bool
+		wantStatus string
+		wantExit   int
+		wantCode   bool
+	}{
+		{name: "shallow result is partial", shallow: true, wantStatus: inventory.SourceStatusPartial, wantExit: ExitIncompleteScan, wantCode: true},
+		{name: "full result is unchanged", shallow: false, wantStatus: inventory.SourceStatusOK, wantExit: ExitOK},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			leaf := selfSignedLeaf(t, []string{"example.com"}, 90*24*time.Hour)
+			port := serveTLS(t, leaf)
+			resolver := fakeResolver{addresses: map[string]string{"example.com": "127.0.0.1"}}
+			prober := &tlsprobe.Prober{Timeout: 3 * time.Second, Clock: clock.Fixed{Time: testNowScan}, Resolver: resolver}
+			source := &fakeCTSource{name: "crtsh", certificates: []ct.Certificate{ctRecord("example.com")}, shallow: test.shallow}
+			dependencies := wiringDependencies(source, prober)
+			dependencies.sources = map[string]ct.Source{"crtsh": source}
+			var stdout, stderr bytes.Buffer
+			code := execute(context.Background(), []string{
+				"scan", "--domain", "example.com", "--source", "crtsh",
+				"--port", strconv.Itoa(port), "--fail-on", "none", "--strict", "--format", "json",
+			}, &stdout, &stderr, dependencies)
+			if code != test.wantExit {
+				t.Fatalf("exit = %d, want %d; stdout=%s stderr=%s", code, test.wantExit, stdout.String(), stderr.String())
+			}
+			document := decodeScanDocument(t, stdout.Bytes())
+			sources := sourceCoverage(stdout.Bytes())
+			crtsh := sources["crtsh"]
+			if crtsh.Status != test.wantStatus {
+				t.Fatalf("crtsh = %+v, want status %s", crtsh, test.wantStatus)
+			}
+			if test.shallow && !strings.Contains(crtsh.Detail, "unexpired certificates") {
+				t.Fatalf("crtsh detail = %q, want the shallow history detail", crtsh.Detail)
+			}
+			if hasDiagnostic(document, "SCD-0037") != test.wantCode {
+				t.Fatalf("SCD-0037 present = %v, want %v", hasDiagnostic(document, "SCD-0037"), test.wantCode)
+			}
+			if strings.Count(stderr.String(), "SCD-0037") != map[bool]int{true: 1, false: 0}[test.wantCode] {
 				t.Fatalf("stderr = %q", stderr.String())
 			}
 		})

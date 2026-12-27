@@ -59,6 +59,9 @@ type ctSourceStats struct {
 	// truncated records that a query stopped at the entry cap, so the source
 	// is reported as partial instead of complete.
 	truncated bool
+	// shallow records that a query returned unexpired certificates only, so
+	// the source is reported as partial instead of complete.
+	shallow bool
 }
 
 // Reasons a name is listed as unresolved, that is, as deliberately not
@@ -311,20 +314,29 @@ func newScanCommand(stdout, stderr io.Writer, dependencies ctDependencies, state
 						name := source.Name()
 						stats := ctStats[name]
 						stats.attempted++
-						found, truncated, searchErr := searchCT(ctx, source, ct.Query{Domain: domain, IncludeSubdomains: true, Now: now})
+						found, truncated, shallow, searchErr := searchCT(ctx, source, ct.Query{Domain: domain, IncludeSubdomains: true, Now: now})
 						if interrupted(ctx) {
 							return &commandError{code: ExitInterrupted}
 						}
 						if searchErr == nil {
 							stats.succeeded++
 							firstTruncation := truncated && !stats.truncated
+							firstShallow := shallow && !stats.shallow
 							stats.truncated = stats.truncated || truncated
+							stats.shallow = stats.shallow || shallow
 							ctStats[name] = stats
 							if firstTruncation {
 								// The query stopped at the entry cap, so the
 								// result is incomplete and the source is partial.
 								diagnostics.add("SCD-0034", name)
 								emitDiagnostic(stderr, "SCD-0034", name+" stopped at the "+strconv.Itoa(ct.MaxEntries)+"-entry cap")
+							}
+							if firstShallow {
+								// The query returned unexpired certificates only,
+								// so the history is incomplete and the source is
+								// partial.
+								diagnostics.add("SCD-0037", name)
+								emitDiagnostic(stderr, "SCD-0037", name)
 							}
 							// Record the fallback only now that the next source
 							// actually answered; a failed fallback is not a fallback.
@@ -663,11 +675,19 @@ func coverageSources(ctRequested bool, chosen []ct.Source, ctStats map[string]ct
 				switch {
 				case !attempted:
 					entry.Detail = "not needed: earlier source answered"
-				case stats.truncated:
-					// The query stopped at the entry cap, so the source
-					// answered with an incomplete result.
+				case stats.truncated || stats.shallow:
+					// The query stopped at the entry cap or returned only
+					// unexpired certificates, so the source answered with an
+					// incomplete result.
 					entry.Status = inventory.SourceStatusPartial
-					entry.Detail = fmt.Sprintf("the result stopped at the %d-entry cap", ct.MaxEntries)
+					details := make([]string, 0, 2)
+					if stats.truncated {
+						details = append(details, fmt.Sprintf("the result stopped at the %d-entry cap", ct.MaxEntries))
+					}
+					if stats.shallow {
+						details = append(details, "the history is limited to unexpired certificates")
+					}
+					entry.Detail = strings.Join(details, "; ")
 					if stats.failed > 0 {
 						entry.Detail += fmt.Sprintf("; %d attempt(s) failed", stats.failed)
 					}
@@ -1110,16 +1130,17 @@ func sortTargets(targets []probeTarget) {
 }
 
 // searchCT queries one Certificate Transparency source and reports whether
-// the result stopped at the entry cap. A source that can report truncation is
-// queried through ct.TruncatingSource; every other source keeps the plain
-// search path and never reports truncation.
-func searchCT(ctx context.Context, source ct.Source, query ct.Query) ([]ct.Certificate, bool, error) {
+// the result stopped at the entry cap or was limited to unexpired
+// certificates. A source that can report truncation is queried through
+// ct.TruncatingSource; every other source keeps the plain search path and
+// never reports either condition.
+func searchCT(ctx context.Context, source ct.Source, query ct.Query) ([]ct.Certificate, bool, bool, error) {
 	if truncating, ok := source.(ct.TruncatingSource); ok {
 		result, err := truncating.SearchResult(ctx, query)
-		return result.Certificates, result.Truncated, err
+		return result.Certificates, result.Truncated, result.Shallow, err
 	}
 	certificates, err := source.Search(ctx, query)
-	return certificates, false, err
+	return certificates, false, false, err
 }
 
 // probeJob pairs a target with the prober that must dial it, so a host that

@@ -57,6 +57,9 @@ const MaxEntries = 50000
 type Result struct {
 	Certificates []Certificate `json:"certificates"`
 	Truncated    bool          `json:"truncated"`
+	// Shallow reports that the source answered with unexpired certificates
+	// only because the full-history query failed.
+	Shallow bool `json:"-"`
 }
 
 // TruncatingSource is implemented by sources that report query truncation.

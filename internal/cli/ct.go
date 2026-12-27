@@ -124,7 +124,7 @@ func newCTCommand(stdout, stderr io.Writer, dependencies ctDependencies, state *
 			// context and its cause propagates.
 			ctx, cancelRun := deadlineContext(command.Context(), maxDuration)
 			defer cancelRun()
-			certificates, used, _, diagnostics, deadlineHit, err := searchSources(ctx, stderr, chosen, ct.Query{Domain: domain, IncludeSubdomains: includeSubdomains, Limit: maximum + 1, Now: dependencies.clock.Now(), IncludeExpired: expired})
+			certificates, used, _, shallow, diagnostics, deadlineHit, err := searchSources(ctx, stderr, chosen, ct.Query{Domain: domain, IncludeSubdomains: includeSubdomains, Limit: maximum + 1, Now: dependencies.clock.Now(), IncludeExpired: expired})
 			if interrupted(ctx) {
 				return &commandError{code: ExitInterrupted}
 			}
@@ -135,6 +135,11 @@ func newCTCommand(stdout, stderr io.Writer, dependencies ctDependencies, state *
 					emitDiagnostic(stderr, "SCD-0035", "the Certificate Transparency lookup stopped after "+maxDuration.String())
 				}
 				return &commandError{code: ExitSourceUnavailable}
+			}
+			if shallow {
+				item, _ := diag.Lookup("SCD-0037")
+				diagnostics = append(diagnostics, item)
+				emitDiagnostic(stderr, "SCD-0037", used[0])
 			}
 			now := evaluationClock.Now()
 			certificates, truncated := ct.Finalize(certificates, now, expired, maximum)
@@ -169,22 +174,22 @@ func newCTCommand(stdout, stderr io.Writer, dependencies ctDependencies, state *
 
 // searchSources queries the chosen sources in order and returns the first
 // successful result, recording the source diagnostics and fallbacks.
-func searchSources(ctx context.Context, stderr io.Writer, chosen []ct.Source, query ct.Query) (certificates []ct.Certificate, used []string, truncated bool, diagnostics []diag.Diagnostic, deadlineHit bool, err error) {
+func searchSources(ctx context.Context, stderr io.Writer, chosen []ct.Source, query ct.Query) (certificates []ct.Certificate, used []string, truncated bool, shallow bool, diagnostics []diag.Diagnostic, deadlineHit bool, err error) {
 	diagnostics = []diag.Diagnostic{}
 	rateLimitHinted := false
 	for index, source := range chosen {
-		certificates, truncated, err = searchCT(ctx, source, query)
+		certificates, truncated, shallow, err = searchCT(ctx, source, query)
 		if interrupted(ctx) {
-			return nil, nil, false, diagnostics, false, err
+			return nil, nil, false, false, diagnostics, false, err
 		}
 		if err == nil {
-			return certificates, []string{source.Name()}, truncated, diagnostics, false, nil
+			return certificates, []string{source.Name()}, truncated, shallow, diagnostics, false, nil
 		}
 		if deadlineExceeded(ctx) {
 			// The run reached its maximum duration, so the source did not
 			// answer. The deadline diagnostic says so, and no source is
 			// reported as unavailable because of it.
-			return nil, nil, false, diagnostics, true, err
+			return nil, nil, false, false, diagnostics, true, err
 		}
 		code := sourceErrorCode(err)
 		diagnostic, _ := diag.Lookup(code)
@@ -197,7 +202,7 @@ func searchSources(ctx context.Context, stderr io.Writer, chosen []ct.Source, qu
 			emitDiagnostic(stderr, "SCD-0007", source.Name()+" -> "+chosen[index+1].Name())
 		}
 	}
-	return certificates, nil, false, diagnostics, false, err
+	return certificates, nil, false, false, diagnostics, false, err
 }
 
 func sourceErrorCode(err error) string {
