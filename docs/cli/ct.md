@@ -24,7 +24,7 @@ Options:
   same output and you can evaluate against a future date. It also sets
   `generated_at`.
 
-Set `SCADENZA_CERTSPOTTER_KEY` to an optional Cert Spotter API key. It is sent only as a Bearer authorization header and is never accepted as a flag or printed.
+Set `SCADENZA_CERTSPOTTER_KEY` to an optional Cert Spotter API key. It is sent only as a Bearer authorization header and is never accepted as a flag or printed. Responses are not cached; [ADR 0015](../adr/0015-no-ct-response-cache.md) records why.
 
 Results are sorted by `not_before` descending, then fingerprint, dedup key, issuer, serial, and joined names (a total order, so output is deterministic). Subject names are lowercased, deduplicated, and sorted. CSV joins names with one space; the table shows three names followed by `+N more`. The table abbreviates fingerprints and serials to 12 characters plus an ellipsis and shows the issuer's common name instead of the full distinguished name; `--format json` and `--format csv` keep the full values. JSON follows [`scadenza.ct/v1`](../schema/ct-v1.schema.json).
 

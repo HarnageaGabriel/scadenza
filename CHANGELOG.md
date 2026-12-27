@@ -9,6 +9,8 @@ All notable changes are listed here. Format: Keep a Changelog.
 - Retry a failed crt.sh full-history query once with `exclude=expired` on HTTP
   5xx or timeout, report the source as partial with `SCD-0037` when the
   unexpired-only fallback succeeds, and leave existing output unchanged.
+- Record in ADR 0015 why Certificate Transparency responses are not cached,
+  and link it from `docs/cli/ct.md`.
 
 ## 0.3.0 - 2026-12-27
 
