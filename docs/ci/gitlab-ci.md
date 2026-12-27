@@ -1,6 +1,6 @@
 # GitLab CI
 
-This job installs scadenza v0.1.0 with `go install`; the release archive block
+This job installs scadenza v0.2.0 with `go install`; the release archive block
 at the end is the verified alternative.
 
 The job scans a domain, keeps the JSON report as an artifact, and fails the
@@ -20,7 +20,7 @@ default:
 scadenza-scan:
   stage: scan
   script:
-    - go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@v0.1.0
+    - go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@v0.2.0
     - |
       rc=0
       scadenza scan --domain "$SCADENZA_DOMAIN" --format json \
@@ -83,8 +83,8 @@ before using it; the script needs `curl`, `sha256sum`, `cosign`, `jq` and
 ```yaml
     - |
       set -euo pipefail
-      git clone --depth 1 --branch v0.1.0 https://github.com/HarnageaGabriel/scadenza.git scadenza-src
-      scadenza-src/scripts/verify-release.sh v0.1.0 --dir /tmp/scadenza-release
+      git clone --depth 1 --branch v0.2.0 https://github.com/HarnageaGabriel/scadenza.git scadenza-src
+      scadenza-src/scripts/verify-release.sh v0.2.0 --dir /tmp/scadenza-release
       install -m 0755 /tmp/scadenza-release/extract/scadenza /usr/local/bin/scadenza
       scadenza version
 ```

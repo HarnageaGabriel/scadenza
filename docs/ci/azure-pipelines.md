@@ -1,6 +1,6 @@
 # Azure Pipelines
 
-This pipeline installs scadenza v0.1.0 with `go install`; the release archive
+This pipeline installs scadenza v0.2.0 with `go install`; the release archive
 block at the end is the verified alternative. The job scans a domain, publishes the JSON report as a pipeline artifact, and
 fails on the exit codes that matter. See [CI guides](README.md).
 
@@ -21,7 +21,7 @@ steps:
       version: '1.26.12'
   - script: |
       set -euo pipefail
-      go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@v0.1.0
+      go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@v0.2.0
       rc=0
       scadenza scan --domain "$SCADENZA_DOMAIN" --format json \
         --fail-on live_only,not-compliant-at-issuance \
@@ -89,7 +89,7 @@ steps:
       addSpnToEnvironment: true
       inlineScript: |
         set -euo pipefail
-        go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@v0.1.0
+        go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@v0.2.0
         scadenza scan --domain "$SCADENZA_DOMAIN" \
           --azure-keyvault https://prod.vault.azure.net \
           --format json --strict --min-coverage 90 > scadenza.json
@@ -118,11 +118,11 @@ needs `curl`, `sha256sum`, `cosign`, `jq` and `gh` on the agent.
 ```yaml
   - script: |
       set -euo pipefail
-      git clone --depth 1 --branch v0.1.0 https://github.com/HarnageaGabriel/scadenza.git scadenza-src
-      scadenza-src/scripts/verify-release.sh v0.1.0 --dir /tmp/scadenza-release
+      git clone --depth 1 --branch v0.2.0 https://github.com/HarnageaGabriel/scadenza.git scadenza-src
+      scadenza-src/scripts/verify-release.sh v0.2.0 --dir /tmp/scadenza-release
       install -m 0755 /tmp/scadenza-release/extract/scadenza /usr/local/bin/scadenza
       scadenza version
-    displayName: install scadenza 0.1.0
+    displayName: install scadenza 0.2.0
 ```
 
 **VERIFY:** the Azure Pipelines syntax used above (`GoTool@0`, `AzureCLI@2`

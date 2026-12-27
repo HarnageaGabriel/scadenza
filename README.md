@@ -75,7 +75,7 @@ No configuration and no account needed:
 Rendered from output captured on 2026-12-13 by `tools/branding/demo.py`.
 
 ```sh
-go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@v0.1.0
+go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@v0.2.0
 scadenza scan --domain github.com
 ```
 
@@ -126,7 +126,7 @@ Let's Encrypt has also announced a shorter ladder of its own, reaching 64-day
 certificates on 2027-02-10 (announced, not confirmed). A renewal done by hand
 once a year becomes a recurring job. The rules apply to publicly trusted
 certificates only; private PKI is out of scope for the calendar. The first
-scadenza release, 0.1.0, ships **before February 2027**, ahead of both steps.
+scadenza release, 0.1.0, shipped in December 2026, ahead of both steps.
 
 ## Design goals
 
@@ -164,7 +164,7 @@ exists today.
 | Renewal classification with evidence: mode (automatic, manual, unknown) and health | Done | M4b |
 | Kubernetes without reading Secrets by default; Azure Key Vault | Done | M5 |
 | Release machinery: GoReleaser, checksums, keyless signing, provenance, nightly fuzzing, DCO | Done | M6 |
-| 0.1.0 tag and draft GitHub Release (published by the maintainer) | Tagged | M6 / 0.1.0 |
+| 0.1.0 tag and GitHub Release | Done | M6 / 0.1.0 |
 | Homebrew tap | Planned | ADR 0009 |
 
 ## How it works
@@ -197,7 +197,7 @@ Requires Go 1.26.12 or later to build with `go install`. Prebuilt archives and
 how to verify them are in [Install and verify](docs/install.md).
 
 ```sh
-go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@v0.1.0
+go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@v0.2.0
 ```
 
 Common commands:
@@ -217,6 +217,9 @@ scadenza scan --domain example.com --strict --min-coverage 90 --fail-on live_onl
 
 # Read everything from an explicit configuration file
 scadenza scan --config scadenza.yaml
+
+# Compare two scan documents and fail on a regression
+scadenza diff old.json new.json --fail-on-regression
 ```
 
 Reference: [`ct`](docs/cli/ct.md), [`scan`](docs/cli/scan.md),
@@ -246,8 +249,8 @@ The work after 0.1.0 is recorded in [ADR 0010](docs/adr/0010-roadmap-after-0.1.0
 - **M6, 0.1.0.** The release machinery is in place: draft GitHub Releases
   with GoReleaser binaries for Linux, macOS and Windows, `checksums.txt`,
   keyless signatures and build provenance, nightly fuzzing and DCO
-  enforcement. The 0.1.0 tag is pushed from this release commit, and its
-  GitHub Release starts as a draft that the maintainer publishes after review.
+  enforcement. 0.1.0 was released on 2026-12-27; each release starts as a draft
+  and is published after review.
   The Homebrew tap is still pending [ADR 0009](docs/adr/0009-distribution.md).
 
 Out of scope: renewing certificates, passive network capture, a web dashboard
