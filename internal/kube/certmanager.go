@@ -256,19 +256,12 @@ func parseStatusTime(value string) time.Time {
 func certificateNames(spec map[string]any) []string {
 	set := map[string]bool{}
 	result := make([]string, 0)
-	for _, name := range nestedStrings(spec, "dnsNames") {
+	for _, name := range append(nestedStrings(spec, "dnsNames"), nestedStrings(spec, "ipAddresses")...) {
 		name = strings.ToLower(strings.TrimSpace(name))
-		if name == "" || set[name] {
-			continue
-		}
-		set[name] = true
-		result = append(result, name)
-	}
-	for _, name := range nestedStrings(spec, "ipAddresses") {
-		if parsed := net.ParseIP(strings.TrimSpace(name)); parsed != nil {
+		if parsed := net.ParseIP(name); parsed != nil {
 			name = parsed.String()
 		}
-		if set[name] {
+		if name == "" || set[name] {
 			continue
 		}
 		set[name] = true
