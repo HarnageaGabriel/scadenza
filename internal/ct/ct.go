@@ -132,8 +132,8 @@ func Finalize(certificates []Certificate, now time.Time, includeExpired bool, ma
 	result := make([]Certificate, 0, len(certificates))
 	for _, certificate := range certificates {
 		certificate.SubjectNames = uniqueSorted(certificate.SubjectNames)
-		certificate.LifetimeDays = int(certificate.NotAfter.Sub(certificate.NotBefore) / (24 * time.Hour))
-		if certificate.NotAfter.Sub(certificate.NotBefore) <= 100*24*time.Hour {
+		certificate.LifetimeDays = policy.LifetimeDays(certificate.NotBefore, certificate.NotAfter)
+		if !certificate.NotAfter.After(certificate.NotBefore.Add(100 * 24 * time.Hour)) {
 			certificate.Verdict100D = "ok"
 		} else {
 			certificate.Verdict100D = "exceeds"

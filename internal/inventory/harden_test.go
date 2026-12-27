@@ -145,3 +145,29 @@ func TestCorrelateKeepsOneObservationPerSource(t *testing.T) {
 		t.Errorf("observation locations (-want +got):\n%s", diff)
 	}
 }
+
+func TestLifetimeDaysBeyondDurationSaturation(t *testing.T) {
+	notBefore := time.Date(1000, time.January, 1, 0, 0, 0, 0, time.UTC)
+	notAfter := time.Date(3000, time.January, 1, 0, 0, 0, 0, time.UTC)
+	want := int((notAfter.Unix() - notBefore.Unix()) / (24 * 60 * 60))
+	if want <= 106751 {
+		t.Fatalf("test dates do not exceed the duration range: %d days", want)
+	}
+	certificates, _ := Correlate(Input{
+		Domains: []string{"example.com"},
+		CT: []ct.Certificate{{
+			Fingerprint: "aa", SubjectNames: []string{"example.com"}, Issuer: "CN=CA",
+			NotBefore: notBefore, NotAfter: notAfter, Source: "certspotter", DedupKey: "1",
+		}},
+		Now: time.Date(2500, time.January, 1, 0, 0, 0, 0, time.UTC),
+	})
+	if len(certificates) != 1 {
+		t.Fatalf("certificates = %+v", certificates)
+	}
+	if certificates[0].LifetimeDays != want || certificates[0].Verdict100D != "exceeds" {
+		t.Errorf("lifetime = %d/%s, want %d/exceeds", certificates[0].LifetimeDays, certificates[0].Verdict100D, want)
+	}
+	if certificates[0].Policy.CompliantAtIssuance {
+		t.Errorf("long lifetime assessed compliant: %+v", certificates[0].Policy)
+	}
+}

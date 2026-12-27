@@ -746,9 +746,14 @@ func nonComplianceDetail(certificate Certificate) string {
 // lifetimeText renders a lifetime as whole days plus the remainder, so a
 // lifetime of 100 days and one second never reads as exactly 100 days.
 func lifetimeText(certificate Certificate) string {
-	duration := certificate.NotAfter.Sub(certificate.NotBefore)
-	days := int(duration / (24 * time.Hour))
-	remainder := duration - time.Duration(days)*24*time.Hour
+	days := policy.LifetimeDays(certificate.NotBefore, certificate.NotAfter)
+	seconds := certificate.NotAfter.Unix() - certificate.NotBefore.Unix()
+	nanos := int64(certificate.NotAfter.Nanosecond() - certificate.NotBefore.Nanosecond())
+	if nanos < 0 {
+		seconds--
+		nanos += int64(time.Second)
+	}
+	remainder := time.Duration(seconds%(24*60*60))*time.Second + time.Duration(nanos)
 	if remainder <= 0 {
 		return fmt.Sprintf("%d days", days)
 	}
@@ -793,9 +798,8 @@ func lifetime(notBefore, notAfter time.Time) (int, string) {
 	if notBefore.IsZero() || notAfter.IsZero() || notAfter.Before(notBefore) {
 		return 0, "unknown"
 	}
-	duration := notAfter.Sub(notBefore)
-	days := int(duration / (24 * time.Hour))
-	if duration > 100*24*time.Hour {
+	days := policy.LifetimeDays(notBefore, notAfter)
+	if notAfter.After(notBefore.Add(100 * 24 * time.Hour)) {
 		return days, "exceeds"
 	}
 	return days, "ok"
