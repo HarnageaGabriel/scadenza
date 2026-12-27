@@ -312,6 +312,35 @@ func TestProbeSANLessFallsBackToCommonName(t *testing.T) {
 	}
 }
 
+func TestProbeSubjectNamesUseSANsNotCommonName(t *testing.T) {
+	dnsAndIP := leafTemplate([]string{"san.test"}, 90*24*time.Hour)
+	dnsAndIP.Subject = pkix.Name{CommonName: "cn-ignored.test"}
+	dnsAndIP.IPAddresses = []net.IP{net.ParseIP("192.0.2.10")}
+	emailOnly := leafTemplate(nil, 90*24*time.Hour)
+	emailOnly.Subject = pkix.Name{CommonName: "cn-ignored.test"}
+	emailOnly.EmailAddresses = []string{"admin@cn-ignored.test"}
+	for _, testCase := range []struct {
+		name     string
+		template *x509.Certificate
+		want     string
+	}{
+		{"dns and ip sans", dnsAndIP, "192.0.2.10,san.test"},
+		{"san without dns or ip", emailOnly, ""},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			_, _, leaf := signedCertificate(t, testCase.template, nil, nil)
+			host, port := serve(t, &tls.Config{Certificates: []tls.Certificate{leaf}})
+			result, err := (&Prober{Clock: clock.Fixed{Time: testNow}, Timeout: 5 * time.Second}).Probe(context.Background(), host, port, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.Join(result.Names, ","); got != testCase.want {
+				t.Fatalf("names = %q, want %q", got, testCase.want)
+			}
+		})
+	}
+}
+
 func TestProbeErrorClasses(t *testing.T) {
 	// Refused: bind a port, then close it so nothing listens.
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
