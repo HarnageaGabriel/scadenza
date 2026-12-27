@@ -7,6 +7,7 @@ All notable changes are listed here. Format: Keep a Changelog.
 ### Details
 
 - Append `(HTTP <status>)` or `(timeout)` to the `SCD-0002` stderr line when a Certificate Transparency source is unavailable, leaving JSON output and exit codes unchanged.
+- Document in the `SCD-0002` diagnostic page that the stderr suffix is an HTTP status or timeout, including 403 from Cert Spotter on public suffixes and 502 from crt.sh on very large domains.
 
 ## 0.3.1 - 2026-12-27
 
