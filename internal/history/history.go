@@ -11,6 +11,7 @@ import (
 
 	"github.com/HarnageaGabriel/scadenza/internal/ct"
 	"github.com/HarnageaGabriel/scadenza/internal/diag"
+	"github.com/HarnageaGabriel/scadenza/internal/policy"
 	"github.com/HarnageaGabriel/scadenza/internal/renewal"
 )
 
@@ -154,9 +155,8 @@ func buildGroup(bucket *bucket, now time.Time) Group {
 		IntervalsDays:  []int{},
 	}
 	latest := representatives[len(representatives)-1]
-	lifetime := latest.NotAfter.Sub(latest.NotBefore)
-	if lifetime > 0 {
-		group.CurrentLifetimeDays = int(lifetime / (24 * time.Hour))
+	if latest.NotAfter.After(latest.NotBefore) {
+		group.CurrentLifetimeDays = policy.LifetimeDays(latest.NotBefore, latest.NotAfter)
 	}
 	for index := 1; index < len(instants); index++ {
 		group.IntervalsDays = append(group.IntervalsDays, int(math.Round(instants[index].Sub(instants[index-1]).Hours()/24)))
