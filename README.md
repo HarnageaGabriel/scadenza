@@ -252,7 +252,7 @@ The work after 0.1.0 is recorded in [ADR 0010](docs/adr/0010-roadmap-after-0.1.0
 - **M6, 0.1.0.** The release machinery is in place: draft GitHub Releases
   with GoReleaser binaries for Linux, macOS and Windows, `checksums.txt`,
   keyless signatures and build provenance, nightly fuzzing and DCO
-  enforcement. 0.1.0 was released on 2026-12-27; each release starts as a draft
+  enforcement. 0.1.0 was released on 2026-12-26; each release starts as a draft
   and is published after review.
   The Homebrew tap is still pending [ADR 0009](docs/adr/0009-distribution.md).
 
