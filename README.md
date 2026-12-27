@@ -220,11 +220,14 @@ scadenza scan --config scadenza.yaml
 
 # Compare two scan documents and fail on a regression
 scadenza diff old.json new.json --fail-on-regression
+
+# Show the Certificate Transparency renewal history of a domain
+scadenza history example.com
 ```
 
 Reference: [`ct`](docs/cli/ct.md), [`scan`](docs/cli/scan.md),
-[configuration](docs/configuration.md), [ownership](docs/ownership.md),
-[exit codes](docs/exit-codes.md), and the minimal
+[`history`](docs/cli/history.md), [configuration](docs/configuration.md),
+[ownership](docs/ownership.md), [exit codes](docs/exit-codes.md), and the minimal
 [read-only RBAC](deploy/rbac/scadenza-readonly.yaml) for clusters.
 
 Cert Spotter answers a limited number of requests without an account. For

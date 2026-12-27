@@ -1,0 +1,4 @@
+HISTORY domain=example.com sources=certspotter depth=unexpired-only
+NAMES        ISSUANCES  FIRST ISSUED  LAST ISSUED  LIFETIME  MEDIAN DAYS  REGULAR  ISSUERS
+example.com  2          2025-11-15    2026-01-14   90        60           yes      Example Root
+NOTE older renewals are not visible with this source; use --source crtsh --expired to include expired certificates

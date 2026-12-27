@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -123,37 +124,9 @@ func newCTCommand(stdout, stderr io.Writer, dependencies ctDependencies, state *
 			// context and its cause propagates.
 			ctx, cancelRun := deadlineContext(command.Context(), maxDuration)
 			defer cancelRun()
-			var certificates []ct.Certificate
-			var used []string
-			diagnostics := []diag.Diagnostic{}
-			deadlineHit := false
-			rateLimitHinted := false
-			for index, source := range chosen {
-				certificates, err = source.Search(ctx, ct.Query{Domain: domain, IncludeSubdomains: includeSubdomains, Limit: maximum + 1, Now: dependencies.clock.Now(), IncludeExpired: expired})
-				if interrupted(ctx) {
-					return &commandError{code: ExitInterrupted}
-				}
-				if err == nil {
-					used = []string{source.Name()}
-					break
-				}
-				if deadlineExceeded(ctx) {
-					// The run reached its maximum duration, so the source did
-					// not answer. The deadline diagnostic says so, and no
-					// source is reported as unavailable because of it.
-					deadlineHit = true
-					break
-				}
-				code := sourceErrorCode(err)
-				diagnostic, _ := diag.Lookup(code)
-				diagnostics = append(diagnostics, diagnostic)
-				emitDiagnostic(stderr, code, source.Name())
-				emitCertSpotterRateLimitHint(stderr, code, source.Name(), &rateLimitHinted)
-				if index < len(chosen)-1 {
-					fallback, _ := diag.Lookup("SCD-0007")
-					diagnostics = append(diagnostics, fallback)
-					emitDiagnostic(stderr, "SCD-0007", source.Name()+" -> "+chosen[index+1].Name())
-				}
+			certificates, used, _, diagnostics, deadlineHit, err := searchSources(ctx, stderr, chosen, ct.Query{Domain: domain, IncludeSubdomains: includeSubdomains, Limit: maximum + 1, Now: dependencies.clock.Now(), IncludeExpired: expired})
+			if interrupted(ctx) {
+				return &commandError{code: ExitInterrupted}
 			}
 			if err != nil {
 				if deadlineHit {
@@ -192,6 +165,39 @@ func newCTCommand(stdout, stderr io.Writer, dependencies ctDependencies, state *
 	command.Flags().DurationVar(&maxDuration, "max-duration", 0, "maximum duration of the whole run (0 means no limit)")
 	command.Flags().StringVar(&nowFlag, "now", "", "evaluation instant as an RFC 3339 timestamp; defaults to the current time")
 	return command
+}
+
+// searchSources queries the chosen sources in order and returns the first
+// successful result, recording the source diagnostics and fallbacks.
+func searchSources(ctx context.Context, stderr io.Writer, chosen []ct.Source, query ct.Query) (certificates []ct.Certificate, used []string, truncated bool, diagnostics []diag.Diagnostic, deadlineHit bool, err error) {
+	diagnostics = []diag.Diagnostic{}
+	rateLimitHinted := false
+	for index, source := range chosen {
+		certificates, truncated, err = searchCT(ctx, source, query)
+		if interrupted(ctx) {
+			return nil, nil, false, diagnostics, false, err
+		}
+		if err == nil {
+			return certificates, []string{source.Name()}, truncated, diagnostics, false, nil
+		}
+		if deadlineExceeded(ctx) {
+			// The run reached its maximum duration, so the source did not
+			// answer. The deadline diagnostic says so, and no source is
+			// reported as unavailable because of it.
+			return nil, nil, false, diagnostics, true, err
+		}
+		code := sourceErrorCode(err)
+		diagnostic, _ := diag.Lookup(code)
+		diagnostics = append(diagnostics, diagnostic)
+		emitDiagnostic(stderr, code, source.Name())
+		emitCertSpotterRateLimitHint(stderr, code, source.Name(), &rateLimitHinted)
+		if index < len(chosen)-1 {
+			fallback, _ := diag.Lookup("SCD-0007")
+			diagnostics = append(diagnostics, fallback)
+			emitDiagnostic(stderr, "SCD-0007", source.Name()+" -> "+chosen[index+1].Name())
+		}
+	}
+	return certificates, nil, false, diagnostics, false, err
 }
 
 func sourceErrorCode(err error) string {

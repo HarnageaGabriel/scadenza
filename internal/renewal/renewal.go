@@ -521,7 +521,7 @@ func healthOf(in Input, manager *Manager, hazardousIssuer, keyVaultAutomatic boo
 func cadence(in Input) []Evidence {
 	names := map[string]bool{}
 	for _, name := range in.Names {
-		names[normalizeName(name)] = true
+		names[NormalizeName(name)] = true
 	}
 	seen := map[string]bool{}
 	instants := []time.Time{}
@@ -530,14 +530,14 @@ func cadence(in Input) []Evidence {
 		if issuance.NotBefore.IsZero() || issuance.NotBefore.After(in.Now) || !intersects(issuance.Names, names) {
 			continue
 		}
-		identity := issuanceIdentity(issuance)
+		identity := IssuanceIdentity(issuance)
 		if seen[identity] {
 			continue
 		}
 		seen[identity] = true
 		instants = append(instants, issuance.NotBefore)
 	}
-	instants = collapseNearbyIssuances(instants, minimumIssuanceGap)
+	instants = CollapseNearbyIssuances(instants, MinimumIssuanceGap)
 	if len(instants) == 0 {
 		return nil
 	}
@@ -551,27 +551,27 @@ func cadence(in Input) []Evidence {
 	// The median is the interval between distinct issuances. A median of zero
 	// days would read as "renew every zero days", which is not a cadence, so
 	// it is never emitted.
-	if median, ok := medianIntervalDays(instants); ok && median > 0 {
+	if median, ok := MedianIntervalDays(instants); ok && median > 0 {
 		result = append(result, Evidence{Source: SourceCT, Fact: FactCTMedianIntervalDays, Value: strconv.Itoa(median)})
 	}
 	return result
 }
 
-// minimumIssuanceGap is the smallest gap between two issuances that can be two
+// MinimumIssuanceGap is the smallest gap between two issuances that can be two
 // separate renewals: a certificate is not renewed twice within an hour.
-const minimumIssuanceGap = time.Hour
+const MinimumIssuanceGap = time.Hour
 
-// inferredIssuanceGap is the collapse window for the automatic inference:
+// InferredIssuanceGap is the collapse window for the automatic inference:
 // different CAs can issue for the same name set hours apart within one renewal
 // round, so a day is one round there.
-const inferredIssuanceGap = 24 * time.Hour
+const InferredIssuanceGap = 24 * time.Hour
 
-// collapseNearbyIssuances returns the issuance instants that are far enough
+// CollapseNearbyIssuances returns the issuance instants that are far enough
 // apart to be separate renewals, oldest first. An issuance that follows the
 // previous kept one by less than gap is collapsed into the earlier one: it is
 // the same renewal described by another record, and counting it twice would
 // report a median interval of zero days.
-func collapseNearbyIssuances(instants []time.Time, gap time.Duration) []time.Time {
+func CollapseNearbyIssuances(instants []time.Time, gap time.Duration) []time.Time {
 	sorted := append([]time.Time(nil), instants...)
 	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].Before(sorted[j]) })
 	kept := make([]time.Time, 0, len(sorted))
@@ -610,24 +610,24 @@ func inferAutomaticFromCadence(in Input) []Evidence {
 	}
 	names := map[string]bool{}
 	for _, name := range in.Names {
-		names[normalizeName(name)] = true
+		names[NormalizeName(name)] = true
 	}
 	seen := map[string]bool{}
 	instants := []time.Time{}
 	cutoff := in.Now.Add(-365 * 24 * time.Hour)
 	for _, issuance := range in.CT {
 		if issuance.NotBefore.IsZero() || issuance.NotBefore.After(in.Now) || issuance.NotBefore.Before(cutoff) ||
-			!sameNameSet(issuance.Names, names) {
+			!SameNameSet(issuance.Names, names) {
 			continue
 		}
-		identity := issuanceIdentity(issuance)
+		identity := IssuanceIdentity(issuance)
 		if seen[identity] {
 			continue
 		}
 		seen[identity] = true
 		instants = append(instants, issuance.NotBefore)
 	}
-	instants = collapseNearbyIssuances(instants, inferredIssuanceGap)
+	instants = CollapseNearbyIssuances(instants, InferredIssuanceGap)
 	if len(instants) < 2 {
 		return nil
 	}
@@ -666,7 +666,7 @@ func inferAutomaticFromCadence(in Input) []Evidence {
 	if in.Now.Sub(instants[len(instants)-1]) > renewBeforeExpiry {
 		return nil
 	}
-	median, ok := medianIntervalDays(instants)
+	median, ok := MedianIntervalDays(instants)
 	if !ok || median <= 0 {
 		return nil
 	}
@@ -679,15 +679,21 @@ func inferAutomaticFromCadence(in Input) []Evidence {
 	}
 }
 
-// sameNameSet reports whether the issuance's normalized name set is exactly the
+// CadenceAccepted reports whether the CT history satisfies the ADR 0011
+// cadence rule (path A or B). It is evidence only and never states a mode.
+func CadenceAccepted(in Input) bool {
+	return inferAutomaticFromCadence(in) != nil
+}
+
+// SameNameSet reports whether the issuance's normalized name set is exactly the
 // certificate's set: no missing name and no extra name.
-func sameNameSet(names []string, set map[string]bool) bool {
+func SameNameSet(names []string, set map[string]bool) bool {
 	if len(set) == 0 {
 		return false
 	}
 	seen := map[string]bool{}
 	for _, name := range names {
-		normalized := normalizeName(name)
+		normalized := NormalizeName(name)
 		if !set[normalized] {
 			return false
 		}
@@ -955,9 +961,9 @@ func directoryHost(server string) string {
 	return parsed.Hostname()
 }
 
-// medianIntervalDays returns the median number of days between consecutive
+// MedianIntervalDays returns the median number of days between consecutive
 // issuances, rounded to the nearest whole day.
-func medianIntervalDays(instants []time.Time) (int, bool) {
+func MedianIntervalDays(instants []time.Time) (int, bool) {
 	if len(instants) < 2 {
 		return 0, false
 	}
@@ -1009,7 +1015,7 @@ func durationLabel(value string) string {
 	return value
 }
 
-// issuanceIdentity is the stable identity of one issuance. A precertificate
+// IssuanceIdentity is the stable identity of one issuance. A precertificate
 // and its final certificate are two log entries of one issuance: with a serial
 // they share the issuer and serial, so the serial (with the issuer) is the
 // identity. A record without a serial (Cert Spotter carries none) is
@@ -1017,18 +1023,18 @@ func durationLabel(value string) string {
 // instead, so the precertificate and the final certificate still count once.
 // The fingerprint is never part of the identity: the two records of one
 // issuance have different fingerprints.
-func issuanceIdentity(issuance Issuance) string {
+func IssuanceIdentity(issuance Issuance) string {
 	if serial := strings.ToLower(strings.TrimSpace(issuance.Serial)); serial != "" {
-		return "serial:" + normalizeName(issuance.Issuer) + "|" + serial
+		return "serial:" + NormalizeName(issuance.Issuer) + "|" + serial
 	}
 	names := make([]string, 0, len(issuance.Names))
 	for _, name := range issuance.Names {
-		names = append(names, normalizeName(name))
+		names = append(names, NormalizeName(name))
 	}
 	sort.Strings(names)
 	return "names:" + strings.Join(names, ",") + "|" +
 		issuance.NotBefore.UTC().Truncate(time.Second).Format(time.RFC3339) + "|" +
-		normalizeName(issuance.Issuer)
+		NormalizeName(issuance.Issuer)
 }
 
 // parseTime parses an RFC 3339 timestamp as written in a Kubernetes status.
@@ -1038,14 +1044,16 @@ func parseTime(value string) (time.Time, error) {
 
 func intersects(names []string, set map[string]bool) bool {
 	for _, name := range names {
-		if set[normalizeName(name)] {
+		if set[NormalizeName(name)] {
 			return true
 		}
 	}
 	return false
 }
 
-func normalizeName(value string) string {
+// NormalizeName lowercases a DNS name and trims its surrounding space and the
+// trailing dot, the form the cadence grouping compares names in.
+func NormalizeName(value string) string {
 	return strings.TrimSuffix(strings.ToLower(strings.TrimSpace(value)), ".")
 }
 

@@ -4,6 +4,19 @@ All notable changes are listed here. Format: Keep a Changelog.
 
 ## Unreleased
 
+### Details
+
+- Add the renewal history foundation (ADR 0014, Part A): the
+  `docs/schema/history-v1.schema.json` contract for `scadenza.history/v1` and the
+  pure `internal/history` package, which groups Certificate Transparency records
+  by exact SAN set and reports de-duplicated issuances, intervals, median, and
+  the ADR 0011 `regular` cadence evidence.
+- Add `scadenza history <domain>` (ADR 0014): read-only, stateless renewal
+  history per exact SAN set, with `--source` (certspotter, crtsh, same fallback
+  as `ct`), `--expired`, `--format table|json`, `--max-duration`, a source
+  depth that marks unexpired-only sources, and the `scadenza.history/v1` JSON
+  schema; the history is evidence and never states a renewal mode.
+
 ## 0.2.0 - 2026-12-27
 
 ### Highlights

@@ -69,6 +69,9 @@ code changes.
 every selected source failed, and `130` when the run was interrupted. A run
 that reaches `--max-duration` exits 4, because no source produced data.
 
+`scadenza history` shares these exit codes (see
+[`scadenza history`](cli/history.md#exit-codes-and-json)).
+
 ## `scadenza diff`
 
 `scadenza diff` exits `0` on success, including when regressions are reported
