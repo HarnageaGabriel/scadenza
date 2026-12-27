@@ -1,12 +1,40 @@
 package inventory
 
 import (
+	"reflect"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/HarnageaGabriel/scadenza/internal/ct"
 	"github.com/HarnageaGabriel/scadenza/internal/kube"
 )
+
+func TestCorrelateIsOrderIndependent(t *testing.T) {
+	original := benchEstate(300)
+	reordered := original
+	reordered.CT = slices.Clone(original.CT)
+	slices.Reverse(reordered.CT)
+	reordered.Kube = slices.Clone(original.Kube)
+	slices.Reverse(reordered.Kube)
+	reordered.Azure = slices.Clone(original.Azure)
+	slices.Reverse(reordered.Azure)
+	reordered.Live = slices.Clone(original.Live)
+	slices.Reverse(reordered.Live)
+	reordered.Errors = slices.Clone(original.Errors)
+	slices.Reverse(reordered.Errors)
+	reordered.Domains = slices.Clone(original.Domains)
+	slices.Reverse(reordered.Domains)
+
+	originalCertificates, originalFindings := Correlate(original)
+	reorderedCertificates, reorderedFindings := Correlate(reordered)
+	if !reflect.DeepEqual(originalCertificates, reorderedCertificates) {
+		t.Fatal("certificates differ when inputs are reordered")
+	}
+	if !reflect.DeepEqual(originalFindings, reorderedFindings) {
+		t.Fatal("findings differ when inputs are reordered")
+	}
+}
 
 // TestCorrelateWeakJoinRequiresEqualNameSets pins the documented weak join: a
 // fingerprintless cert-manager observation joins exactly one CT or live

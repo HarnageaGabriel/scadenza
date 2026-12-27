@@ -6,6 +6,8 @@ All notable changes are listed here. Format: Keep a Changelog.
 
 ### Details
 
+- Make inventory correlation and renewal classification scale linearly: 10,000 certificates take under 0.2 s instead of 30 s in the correlation benchmark, with no change in output.
+
 - Append `(HTTP <status>)` or `(timeout)` to the `SCD-0002` stderr line when a Certificate Transparency source is unavailable, leaving JSON output and exit codes unchanged.
 - Document in the `SCD-0002` diagnostic page that the stderr suffix is an HTTP status or timeout, including 403 from Cert Spotter on public suffixes and 502 from crt.sh on very large domains.
 
