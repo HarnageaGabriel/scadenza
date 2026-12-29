@@ -45,7 +45,9 @@ jobs:
         run: go test ./...
       - name: Coverage floors
         if: runner.os == 'Linux'
-        run: make cover-floors
+        run: |
+          go test -coverprofile=coverage.out ./internal/...
+          go run ./tools/coverfloors
 
   lint:
     name: Lint and generated files

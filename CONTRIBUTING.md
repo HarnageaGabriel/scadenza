@@ -24,6 +24,16 @@ make cover-floors
 
 `make build` writes the CLI to `bin/scadenza`. Do not include secrets or private/customer data in source, fixtures, logs, or diagnostics.
 
+### End-to-end pins
+
+`.github/workflows/e2e.yml` pins `CERT_MANAGER_VERSION` and `KIND_VERSION`, and the
+kind download is verified against the release's `kind-linux-amd64.sha256sum`
+asset. To bump them, check the current supported versions on the
+[cert-manager releases page](https://cert-manager.io/docs/releases/) and the
+[kind quick start](https://kind.sigs.k8s.io/docs/user/quick-start/), update the
+version variables and the checked date in their comments, and confirm the kind
+release still publishes the `kind-linux-amd64.sha256sum` asset.
+
 ## Pull requests
 
 `main` is protected: every change lands through a pull request that is squash

@@ -17,14 +17,12 @@ permissions:
   contents: read
 
 env:
-  # VERIFY: pinned from https://cert-manager.io/docs/installation/kubectl/ , which
-  # documents `kubectl apply -f https://github.com/cert-manager/cert-manager/releases/download/v1.21.2/cert-manager.yaml`
-  # as the install path. Bump deliberately and re-check the URL plus the release
-  # notes before changing it.
-  CERT_MANAGER_VERSION: v1.21.2
-  # VERIFY: pinned from https://kind.sigs.k8s.io/docs/user/quick-start/ . Re-check
-  # the version and the download URL before changing it.
-  KIND_VERSION: v0.30.0
+  # Checked https://cert-manager.io/docs/releases/ on 2026-12-29: 1.22 is the
+  # current supported release, and v1.22.0 is its latest patch.
+  CERT_MANAGER_VERSION: v1.22.0
+  # Checked https://kind.sigs.k8s.io/docs/user/quick-start/ on 2026-12-29:
+  # v0.33.0 is the current stable release.
+  KIND_VERSION: v0.33.0
   KIND_CLUSTER: scadenza-e2e
   E2E_NAMESPACE: scadenza-e2e
 
@@ -42,6 +40,8 @@ jobs:
       - name: Install kind
         run: |
           curl -fsSLo ./kind "https://kind.sigs.k8s.io/dl/${KIND_VERSION}/kind-linux-amd64"
+          curl -fsSLo ./kind.sha256sum "https://github.com/kubernetes-sigs/kind/releases/download/${KIND_VERSION}/kind-linux-amd64.sha256sum"
+          echo "$(awk '{print $1}' ./kind.sha256sum)  ./kind" | sha256sum --check -
           sudo install -m 0755 ./kind /usr/local/bin/kind
           kind version
       - name: Create the cluster
