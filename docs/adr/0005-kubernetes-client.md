@@ -55,12 +55,28 @@ scadenza's build to an upstream module whose API may change between releases.
 ## Consequences
 
 - New direct modules: `k8s.io/client-go`, `k8s.io/apimachinery`, and
-  `k8s.io/api`, pinned together at `v0.37.0`. This is the justification required
+  `k8s.io/api`, pinned together at `v0.37.4`. This is the justification required
   by ADR 0002. They add a larger transitive graph (`k8s.io/klog/v2`,
   transport, discovery, and auth helpers), which increases supply-chain surface
-  and binary size. VERIFY: the release binary size delta has not been measured
-  in this environment; record the before/after of `go build -trimpath` for the
-  release that first ships M3.
+  and binary size. Measured for linux/amd64 with
+  `GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" ./cmd/scadenza`:
+  commit `9c4a9d0` (before the Kubernetes source) produced 7,454,882 bytes and
+  `main` (`1a2580a`, client-go/apimachinery/api v0.37.4) produced 31,084,706
+  bytes, a delta of 23,629,824 bytes (about 22.5 MiB, 4.2x). `go tool nm -size`
+  on an unstripped build attributes 7,404,632 bytes of symbols to `k8s.io/api`,
+  621,464 to `k8s.io/apimachinery`, 333,594 to `k8s.io/client-go`, and 201,066
+  to `github.com/Azure` auth helpers; the remainder is Go type and linker
+  metadata. Reproduce with:
+
+  ```sh
+  tmp=$(mktemp -d)
+  git archive 9c4a9d0 | tar -x -C "$tmp"
+  (cd "$tmp" && GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o scadenza-before ./cmd/scadenza)
+  GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o "$tmp/scadenza-after" ./cmd/scadenza
+  ls -l "$tmp/scadenza-before" "$tmp/scadenza-after"
+  GOOS=linux GOARCH=amd64 go build -trimpath -o "$tmp/scadenza-analysis" ./cmd/scadenza
+  go tool nm -size -sort size "$tmp/scadenza-analysis" | head
+  ```
 - A missing cert-manager installation is expected. The dynamic client reports
   the missing CRDs as an informational diagnostic (`SCD-0018`), not an error,
   and TLS Secrets are still reported.

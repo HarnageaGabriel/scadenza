@@ -25,7 +25,8 @@ cover:
 	go test -race -covermode=atomic -coverprofile=coverage.out ./internal/...
 
 cover-floors:
-	sh scripts/cover-floors.sh
+	go test -coverprofile=coverage.out ./internal/...
+	go run ./tools/coverfloors
 
 fmt:
 	gofmt -w $$(find cmd internal tools -type f -name '*.go')
