@@ -647,3 +647,9 @@ func TestCorrelateMetadataOnlySecretIsReported(t *testing.T) {
 		t.Fatalf("findings = %+v", findings)
 	}
 }
+
+func TestNormalizeIssuerMultiValuedRDN(t *testing.T) {
+	if normalizeIssuer("OU=a+CN=b,C=US") != normalizeIssuer("C=US, OU = a + CN = b") {
+		t.Fatal("multi-valued RDN spellings differ")
+	}
+}

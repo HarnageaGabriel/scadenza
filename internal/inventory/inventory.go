@@ -838,7 +838,7 @@ func normalizeIssuer(value string) string {
 // splitIssuer splits an issuer distinguished name on separators outside quotes
 // and escapes. The legacy OpenSSL slash form is only recognized at the start.
 func splitIssuer(value string) []string {
-	separators := ",;"
+	separators := ",;+" // + joins the attributes of a multi-valued RDN
 	if rest, ok := strings.CutPrefix(value, "/"); ok {
 		value = rest
 		separators = "/"
