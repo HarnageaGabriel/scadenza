@@ -1,0 +1,57 @@
+[
+ {
+  "issuer_ca_id": 432476,
+  "issuer_name": "C=US, O=Let's Encrypt, CN=YR1",
+  "common_name": "donate-preview.python.org",
+  "name_value": "donate-preview.python.org",
+  "id": 29895428814,
+  "not_before": "2026-10-08T21:11:55",
+  "not_after": "2027-01-06T21:11:54",
+  "serial_number": "06ace7c928364a6c670933a8b44762ecc26b",
+  "result_count": 2
+ },
+ {
+  "issuer_ca_id": 432477,
+  "issuer_name": "C=US, O=Let's Encrypt, CN=YR2",
+  "common_name": "status.airbrake.io",
+  "name_value": "status.python.org",
+  "id": 29711509953,
+  "not_before": "2026-10-05T05:22:37",
+  "not_after": "2027-01-03T05:22:36",
+  "serial_number": "05882b3f10be06139b09e795b0d5c4bea6cf",
+  "result_count": 1
+ },
+ {
+  "issuer_ca_id": 432477,
+  "issuer_name": "C=US, O=Let's Encrypt, CN=YR2",
+  "common_name": "status.airbrake.io",
+  "name_value": "status.python.org",
+  "id": 29864800198,
+  "not_before": "2026-10-05T05:22:37",
+  "not_after": "2027-01-03T05:22:36",
+  "serial_number": "05882b3f10be06139b09e795b0d5c4bea6cf",
+  "result_count": 1
+ },
+ {
+  "issuer_ca_id": 422998,
+  "issuer_name": "C=BE, O=GlobalSign nv-sa, CN=GlobalSign Atlas R3 DV TLS CA 2025 Q4",
+  "common_name": "www.python.org",
+  "name_value": "*.python.org\npython.org\nwww.python.org",
+  "id": 23742463526,
+  "not_before": "2026-01-13T13:03:46",
+  "not_after": "2027-02-14T13:03:45",
+  "serial_number": "01fc68fd084537b393b8d6c708974969",
+  "result_count": 4
+ },
+ {
+  "issuer_ca_id": 422998,
+  "issuer_name": "C=BE, O=GlobalSign nv-sa, CN=GlobalSign Atlas R3 DV TLS CA 2025 Q4",
+  "common_name": "www.python.org",
+  "name_value": "*.python.org\npython.org\nwww.python.org",
+  "id": 23742489005,
+  "not_before": "2026-01-13T13:03:46",
+  "not_after": "2027-02-14T13:03:45",
+  "serial_number": "01fc68fd084537b393b8d6c708974969",
+  "result_count": 4
+ }
+]
