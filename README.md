@@ -75,7 +75,7 @@ No configuration and no account needed:
 Rendered from output captured on 2026-12-13 by `tools/branding/demo.py`.
 
 ```sh
-go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@v0.3.1
+go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@v0.4.0
 scadenza scan --domain github.com
 ```
 
@@ -197,7 +197,7 @@ Requires Go 1.26.12 or later to build with `go install`. Prebuilt archives and
 how to verify them are in [Install and verify](docs/install.md).
 
 ```sh
-go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@v0.3.1
+go install github.com/HarnageaGabriel/scadenza/cmd/scadenza@v0.4.0
 ```
 
 Common commands:

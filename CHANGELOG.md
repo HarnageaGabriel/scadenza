@@ -4,6 +4,14 @@ All notable changes are listed here. Format: Keep a Changelog.
 
 ## Unreleased
 
+## 0.4.0 - 2026-12-29
+
+### Highlights
+
+- **Large estates.** Correlating 10,000 certificates takes under 0.2 s instead of 30 s.
+- **IP certificates.** IP subject alternative names are reported by every source.
+- **No more hangs.** A stuck Kubernetes credential plugin or an endless pagination no longer blocks a run.
+
 ### Details
 
 - Report the historical domain validation reuse limit as 825 days, not 398, for certificates issued before 2021-10-01.
