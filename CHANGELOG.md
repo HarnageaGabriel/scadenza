@@ -4,6 +4,10 @@ All notable changes are listed here. Format: Keep a Changelog.
 
 ## Unreleased
 
+### Details
+
+- Correlate crt.sh records with live TLS observations by issuer and serial across quoted or escaped issuer values and zero-padded serial numbers.
+
 ## 0.4.0 - 2026-12-29
 
 ### Highlights

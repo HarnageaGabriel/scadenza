@@ -811,24 +811,109 @@ func issuerKey(issuer, serial string) string {
 }
 
 func normalizeIssuer(value string) string {
-	fields := strings.FieldsFunc(strings.ToLower(value), func(r rune) bool { return r == ',' || r == '/' || r == ';' })
-	parts := make([]string, 0, len(fields))
-	for _, field := range fields {
-		field = strings.Join(strings.Fields(field), "")
-		if field != "" {
-			parts = append(parts, field)
+	parts := splitIssuer(strings.TrimSpace(value))
+	canonical := make([]string, 0, len(parts))
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		key, raw, ok := strings.Cut(part, "=")
+		if !ok {
+			token := strings.ToLower(strings.Join(strings.Fields(part), " "))
+			if token != "" {
+				canonical = append(canonical, token)
+			}
+			continue
+		}
+		key = strings.ToLower(strings.Join(strings.Fields(key), " "))
+		decoded := decodeIssuerValue(strings.TrimSpace(raw))
+		decoded = strings.ToLower(strings.Join(strings.Fields(decoded), " "))
+		canonical = append(canonical, key+"\x00"+decoded)
+	}
+	sort.Strings(canonical)
+	return strings.Join(canonical, "\x1f")
+}
+
+// splitIssuer splits an issuer distinguished name on separators outside quotes
+// and escapes. The legacy OpenSSL slash form is only recognized at the start.
+func splitIssuer(value string) []string {
+	separators := ",;"
+	if rest, ok := strings.CutPrefix(value, "/"); ok {
+		value = rest
+		separators = "/"
+	}
+	parts := []string{}
+	start := 0
+	quoted, escaped := false, false
+	for index := 0; index < len(value); index++ {
+		char := value[index]
+		if escaped {
+			escaped = false
+			continue
+		}
+		switch char {
+		case '\\':
+			escaped = true
+		case '"':
+			quoted = !quoted
+		default:
+			if !quoted && strings.IndexByte(separators, char) >= 0 {
+				parts = append(parts, value[start:index])
+				start = index + 1
+			}
 		}
 	}
-	sort.Strings(parts)
-	return strings.Join(parts, ",")
+	return append(parts, value[start:])
+}
+
+// decodeIssuerValue unquotes an attribute value and resolves backslash escapes
+// and RFC 2253 hexadecimal escapes so crt.sh and Go's x509 spelling agree.
+func decodeIssuerValue(value string) string {
+	quoted := len(value) >= 2 && value[0] == '"' && value[len(value)-1] == '"'
+	if quoted {
+		value = value[1 : len(value)-1]
+	}
+	var builder strings.Builder
+	for index := 0; index < len(value); {
+		char := value[index]
+		if char == '\\' && index+1 < len(value) {
+			if index+2 < len(value) && isHexDigit(value[index+1]) && isHexDigit(value[index+2]) {
+				decoded, err := strconv.ParseUint(value[index+1:index+3], 16, 8)
+				if err == nil {
+					builder.WriteByte(byte(decoded))
+					index += 3
+					continue
+				}
+			}
+			builder.WriteByte(value[index+1])
+			index += 2
+			continue
+		}
+		if quoted && char == '"' && index+1 < len(value) && value[index+1] == '"' {
+			builder.WriteByte('"')
+			index += 2
+			continue
+		}
+		builder.WriteByte(char)
+		index++
+	}
+	return builder.String()
+}
+
+func isHexDigit(char byte) bool {
+	return (char >= '0' && char <= '9') || (char >= 'a' && char <= 'f') || (char >= 'A' && char <= 'F')
 }
 
 func normalizeSerial(value string) string {
 	value = strings.ToLower(strings.TrimSpace(value))
 	value = strings.ReplaceAll(value, ":", "")
 	value = strings.TrimPrefix(value, "0x")
-	value = strings.TrimLeft(value, "0")
-	return value
+	trimmed := strings.TrimLeft(value, "0")
+	if trimmed == "" && value != "" {
+		return "0"
+	}
+	return trimmed
 }
 
 // ctIssuanceIndex keeps the normalized CT issuances once and indexes them by

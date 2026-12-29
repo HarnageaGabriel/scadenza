@@ -447,11 +447,16 @@ func TestNormalization(t *testing.T) {
 	issuerPairs := [][2]string{
 		{"CN=Example CA, O=Org", "O=Org,CN=Example CA"},
 		{"/C=US/O=Org/CN=Example", "CN=Example, O=Org, C=US"},
+		{`C=US, O="DigiCert, Inc.", CN=CA`, `C=US,O=DigiCert\, Inc.,CN=CA`},
+		{`C=US, O="DigiCert, Inc.", CN=CA`, `CN=CA,O=DigiCert\, Inc.,C=US`},
 	}
 	for _, pair := range issuerPairs {
 		if normalizeIssuer(pair[0]) != normalizeIssuer(pair[1]) {
 			t.Errorf("normalizeIssuer(%q) = %q, normalizeIssuer(%q) = %q", pair[0], normalizeIssuer(pair[0]), pair[1], normalizeIssuer(pair[1]))
 		}
+	}
+	if normalizeIssuer(`CN="a,O=b"`) == normalizeIssuer("CN=a, O=b") {
+		t.Fatalf("different issuers normalized to the same key")
 	}
 	for _, serial := range []string{"00AB", "0xab", "AB", "abc"} {
 		if normalizeSerial(serial) != "ab" && normalizeSerial(serial) != "abc" {

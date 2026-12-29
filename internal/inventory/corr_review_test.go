@@ -1,11 +1,21 @@
 package inventory
 
 import (
+	"context"
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/hex"
+	"encoding/pem"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/HarnageaGabriel/scadenza/internal/ct"
+	"github.com/HarnageaGabriel/scadenza/internal/httpx"
 	"github.com/HarnageaGabriel/scadenza/internal/kube"
 	"github.com/HarnageaGabriel/scadenza/internal/tlsprobe"
 	"github.com/google/go-cmp/cmp"
@@ -427,5 +437,80 @@ func TestNotCompliantDetailPrintsTheRemainder(t *testing.T) {
 			}
 			t.Fatalf("no not-compliant finding in %+v", findings)
 		})
+	}
+}
+
+func TestCrtSHCorrelatesRealCaptureByIssuerSerial(t *testing.T) {
+	capture, err := os.ReadFile(filepath.Join("..", "..", "testdata", "ct", "crtsh-python-org.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		_, _ = writer.Write(capture)
+	}))
+	defer server.Close()
+	client := &httpx.Client{HTTP: server.Client(), UserAgent: "test", MaxAttempts: 1, Sleep: func(context.Context, time.Duration) error { return nil }}
+	records, err := (&ct.CrtSH{Client: client, URL: server.URL}).Search(context.Background(), ct.Query{Domain: "python.org", IncludeSubdomains: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := []ct.Certificate{}
+	for _, record := range records {
+		for _, name := range record.SubjectNames {
+			if strings.EqualFold(name, "donate-preview.python.org") {
+				target = append(target, record)
+				break
+			}
+		}
+	}
+
+	pemData, err := os.ReadFile(filepath.Join("..", "..", "testdata", "ct", "crtsh-python-org.pem"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	block, _ := pem.Decode(pemData)
+	if block == nil {
+		t.Fatal("certificate PEM did not decode")
+	}
+	leaf, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(block.Bytes)
+	live := tlsprobe.Result{
+		Host:        "donate-preview.python.org",
+		Port:        443,
+		SNI:         "donate-preview.python.org",
+		Fingerprint: hex.EncodeToString(sum[:]),
+		Serial:      strings.ToLower(leaf.SerialNumber.Text(16)),
+		Names:       []string{"donate-preview.python.org"},
+		Issuer:      leaf.Issuer.String(),
+		NotBefore:   leaf.NotBefore,
+		NotAfter:    leaf.NotAfter,
+	}
+
+	certificates, findings := Correlate(Input{
+		Domains: []string{"python.org"},
+		CT:      target,
+		Live:    []tlsprobe.Result{live},
+		Now:     leaf.NotBefore.Add(24 * time.Hour),
+	})
+	if len(certificates) != 1 {
+		t.Fatalf("certificates = %+v, want one certificate", certificates)
+	}
+	if certificates[0].CorrelationMethod != CorrelationIssuerSerial {
+		t.Fatalf("correlation_method = %q, want %q", certificates[0].CorrelationMethod, CorrelationIssuerSerial)
+	}
+	if certificates[0].Fingerprint != live.Fingerprint {
+		t.Fatalf("fingerprint = %q, want %q", certificates[0].Fingerprint, live.Fingerprint)
+	}
+	matched := false
+	for _, finding := range findings {
+		if finding.Kind == KindMatched {
+			matched = true
+		}
+	}
+	if !matched {
+		t.Fatalf("findings = %+v, want matched", findings)
 	}
 }
