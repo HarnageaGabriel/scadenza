@@ -445,7 +445,7 @@ func TestCrtSHCorrelatesRealCaptureByIssuerSerial(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		_, _ = writer.Write(capture)
 	}))
 	defer server.Close()
