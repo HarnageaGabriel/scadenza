@@ -42,8 +42,9 @@ steps:
 ```
 
 - `GoTool@0` installs the Go toolchain. The version must match the one in
-  `go.mod` (1.26.12), and `go install` writes the binary to
-  `$(go env GOPATH)/bin`, which the agent puts on `PATH`.
+  `go.mod` (1.26.12). `go install` writes the binary to
+  `$(go env GOPATH)/bin`. **VERIFY:** that the agent puts this directory on
+  `PATH` is not confirmed by the GoTool page.
 - The report is stdout, so `> scadenza.json` keeps it. Warnings and
   diagnostics go to stderr and stay in the log.
 - `|| rc=$?` keeps the step from stopping before the artifact is published,
@@ -73,9 +74,9 @@ The Azure source reads certificate metadata, the policy and the public
 certificate from Azure Key Vault. It is read-only and never reads the secret
 endpoint. See [Azure Key Vault](../azure.md).
 
-Use a service connection of type workload identity federation, so the pipeline
-holds no client secret: the agent gets a short-lived token for the service
-principal. The `AzureCLI@2` task signs in with that connection, and scadenza
+Use an Azure Resource Manager service connection with **Workload identity
+federation (automatic)**, so the pipeline holds no client secret: the agent gets
+a short-lived token for the service principal. The `AzureCLI@2` task signs in with that connection, and scadenza
 picks the identity up from `azidentity.NewDefaultAzureCredential`, whose chain
 ends in the Azure CLI credential when the CLI is signed in.
 
@@ -125,10 +126,22 @@ needs `curl`, `sha256sum`, `cosign`, `jq` and `gh` on the agent.
     displayName: install scadenza 0.3.1
 ```
 
-**VERIFY:** the Azure Pipelines syntax used above (`GoTool@0`, `AzureCLI@2`
-with `addSpnToEnvironment`, `PublishPipelineArtifact@1`, `condition: always()`
-and secret variables) was written from the Microsoft Learn pages "Go tool
-task", "AzureCLI task", "PublishPipelineArtifact@1 task" and "Variables and
-secrets" without checking them online. The name of the service connection
-type and of the federated token the agent exports are not confirmed either.
-The Azure SDK side is confirmed against the `azidentity` v1.15.0 source.
+Checked against the Microsoft Learn pages on 2026-12-27:
+
+- `GoTool@0` with input `version`: "GoTool@0 - Go tool installer v0 task",
+  <https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/reference/go-tool-v0?view=azure-pipelines>.
+- `AzureCLI@2` with `azureSubscription`, `scriptType`, `scriptLocation`,
+  `inlineScript` and `addSpnToEnvironment` (which exposes `idToken` for
+  workload identity federation): "AzureCLI@2 - Azure CLI v2 task",
+  <https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/reference/azure-cli-v2?view=azure-pipelines>.
+- `PublishPipelineArtifact@1` with `targetPath` and `artifactName` (an alias of
+  `artifact`): "PublishPipelineArtifact@1 - Publish Pipeline Artifacts v1 task",
+  <https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/reference/publish-pipeline-artifact-v1?view=azure-pipelines>.
+- The workload identity federation service connection option: "Set a Resource
+  Manager workload identity service connection",
+  <https://learn.microsoft.com/en-us/azure/devops/pipelines/release/configure-workload-identity?view=azure-devops>.
+
+**VERIFY:** `condition: always()` and the secret variable for
+`SCADENZA_CERTSPOTTER_KEY` were not checked against the "Specify conditions" and
+"Variables and secrets" pages. The Azure SDK side is confirmed against the
+`azidentity` v1.15.0 source.

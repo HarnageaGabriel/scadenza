@@ -43,7 +43,9 @@ scadenza-scan:
 What the job does:
 
 - `go install` writes the binary to `/go/bin`, which is on `PATH` in the
-  `golang` image.
+  `golang` image. **VERIFY:** not confirmed; the GitLab pages cited below do
+  not cover the image's `PATH` or `GOPATH`, and the image Dockerfile was not
+  checked.
 - The report is stdout, so `> scadenza.json` keeps it as the artifact.
   Warnings and diagnostics go to stderr and stay in the job log.
 - `|| rc=$?` keeps the shell from stopping before the artifact is uploaded.
@@ -93,9 +95,13 @@ before using it; the script needs `curl`, `sha256sum`, `cosign`, `jq` and
 archive checksum, the SBOM and the build provenance, and runs the extracted
 binary. See [install](../install.md).
 
-**VERIFY:** the GitLab keywords used above (`stages`, `default:image`,
-`script` with a block scalar, `artifacts` with `when: always`, `expire_in` and
-CI/CD variables) were written from GitLab's "Keyword reference for
-.gitlab-ci.yml", "Store job artifacts" and "CI/CD variables" pages without
-checking them online, and the `golang:1.26` image tag was not checked against
-Docker Hub. Confirm them before the first run.
+Checked against the official pages on 2026-12-27:
+
+- Keywords `stages`, `default` (with `image`), `script`, `artifacts` (`paths`,
+  `when` with `always`, `expire_in`), and `variables`: "CI/CD YAML syntax
+  reference", <https://docs.gitlab.com/ci/yaml/>. The `expire_in` example
+  `1 week` is from the same page.
+- Masked and protected variables, and `SCADENZA_CERTSPOTTER_KEY` set in the UI:
+  "CI/CD variables", <https://docs.gitlab.com/ci/variables/>.
+- Image tag `golang:1.26`: the Docker Hub "golang" official image, shared tag
+  `1.26` for `1.26.12`, <https://hub.docker.com/_/golang/>.

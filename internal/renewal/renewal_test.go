@@ -550,6 +550,32 @@ func TestDirectoryHost(t *testing.T) {
 	}
 }
 
+func TestPublicACMECAHosts(t *testing.T) {
+	want := map[string]string{
+		"acme-v02.api.letsencrypt.org": "Let's Encrypt",
+		"acme.zerossl.com":             "ZeroSSL",
+		"dv.acme-v02.api.pki.goog":     "Google Trust Services",
+		"api.buypass.com":              "Buypass",
+	}
+	if len(publicACMECA) != len(want) {
+		t.Fatalf("publicACMECA has %d hosts, want %d", len(publicACMECA), len(want))
+	}
+	for host, ca := range want {
+		if got := publicACMECA[host]; got != ca {
+			t.Errorf("publicACMECA[%q] = %q, want %q", host, got, ca)
+		}
+	}
+	for server, host := range map[string]string{
+		"https://acme.zerossl.com/v2/DV90":           "acme.zerossl.com",
+		"https://dv.acme-v02.api.pki.goog/directory": "dv.acme-v02.api.pki.goog",
+		"https://api.buypass.com/acme/directory":     "api.buypass.com",
+	} {
+		if _, known := publicACMECA[directoryHost(server)]; !known || directoryHost(server) != host {
+			t.Errorf("directoryHost(%q) = %q, not a known public CA host", server, directoryHost(server))
+		}
+	}
+}
+
 // TestClassifyKeyVaultEvidence cites Microsoft Learn for every rule.
 func TestClassifyKeyVaultEvidence(t *testing.T) {
 	days := func(value int) *int { return &value }

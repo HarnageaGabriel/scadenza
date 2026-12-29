@@ -123,7 +123,7 @@ is shortening the maximum lifetime of public TLS certificates:
 | 2029-03-15 | 47 days | 10 days | about 8 |
 
 Let's Encrypt has also announced a shorter ladder of its own, reaching 64-day
-certificates on 2027-02-10 (announced, not confirmed). A renewal done by hand
+certificates on 2027-02-10 (announced 2025-12-02, confirmed 2026-10-20). A renewal done by hand
 once a year becomes a recurring job. The rules apply to publicly trusted
 certificates only; private PKI is out of scope for the calendar. The first
 scadenza release, 0.1.0, shipped in December 2026, ahead of both steps.
@@ -227,7 +227,9 @@ scadenza history example.com
 
 Reference: [`ct`](docs/cli/ct.md), [`scan`](docs/cli/scan.md),
 [`history`](docs/cli/history.md), [configuration](docs/configuration.md),
-[ownership](docs/ownership.md), [exit codes](docs/exit-codes.md), and the minimal
+[ownership](docs/ownership.md), [exit codes](docs/exit-codes.md), the
+[network behavior](docs/network.md), [`version`](docs/cli/version.md), the
+[CI guides](docs/ci/README.md), [troubleshooting](docs/troubleshooting.md), and the minimal
 [read-only RBAC](deploy/rbac/scadenza-readonly.yaml) for clusters.
 
 Cert Spotter answers a limited number of requests without an account. For
