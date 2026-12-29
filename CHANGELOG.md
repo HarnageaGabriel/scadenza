@@ -10,7 +10,7 @@ All notable changes are listed here. Format: Keep a Changelog.
 
 - **Large estates.** Correlating 10,000 certificates takes under 0.2 s instead of 30 s.
 - **IP certificates.** IP subject alternative names are reported by every source.
-- **No more hangs.** A stuck Kubernetes credential plugin or an endless pagination no longer blocks a run.
+- **No more hangs.** A stuck Kubernetes credential plugin no longer blocks an interrupt or `--max-duration`, and an endless pagination is cut off.
 
 ### Details
 

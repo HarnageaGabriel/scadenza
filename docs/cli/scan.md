@@ -280,7 +280,7 @@ Each certificate carries a `policy` object computed from its `not_before`:
 Certificate validity follows the BR section 6.3.2 history: 1186 days before
 2018-03-01, 825 days before 2020-09-01, and 398 days before 2026-03-15, then
 200, 100, and 47 days from 2026-03-15, 2027-03-15, and 2029-03-15 (SC-081v3).
-Domain validation reuse is 398 days before 2026-03-15, then 200/100/10 days.
+Domain validation reuse is 825 days before 2021-10-01 and 398 days before 2026-03-15, then 200/100/10 days.
 `verdict_100d` stays unchanged for compatibility and is a readiness signal,
 never a compliance verdict.
 
